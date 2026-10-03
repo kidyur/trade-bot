@@ -1,22 +1,59 @@
 cmake_minimum_required(VERSION 3.22)
-project(trade_bot)
+
+project(trade_bot LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Отключаем libpsl для curl, который собирает cpr
+# -------------------------
+# Dependencies
+# -------------------------
+
 set(CURL_USE_LIBPSL OFF)
-# Указываем cpr использовать системный curl (или собирать свой без libpsl)
 set(CPR_USE_SYSTEM_LIB_PSL ON)
+
 include(FetchContent)
-FetchContent_Declare(cpr GIT_REPOSITORY https://github.com/libcpr/cpr.git
-                         GIT_TAG f091b2c) # Replace with your desired git commit from: https://github.com/libcpr/cpr/releases
+
+set(CPR_USE_SYSTEM_CURL ON)
+
+FetchContent_Declare(
+    cpr
+    GIT_REPOSITORY https://github.com/libcpr/cpr.git
+    GIT_TAG 1.11.2
+)
+
 FetchContent_MakeAvailable(cpr)
 
+# -------------------------
+# Trade library
+# -------------------------
 
-add_executable(main src/main.cpp)
+add_library(trade
+    src/client.cpp
+    src/rest_transport.cpp
+    src/grpc_transport.cpp
+)
 
+target_include_directories(trade
+    PUBLIC
+        ${PROJECT_SOURCE_DIR}/include
+)
 
-target_link_libraries(main PRIVATE cpr::cpr)
+target_link_libraries(trade
+    PUBLIC
+        cpr::cpr
+)
 
+# -------------------------
+# Executable
+# -------------------------
 
+add_executable(main
+    src/main.cpp
+)
+
+target_link_libraries(main
+    PRIVATE
+        trade
+)

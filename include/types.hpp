@@ -1,0 +1,30 @@
+
+#ifndef TRADE_BOT_TYPES_HPP
+#define TRADE_BOT_TYPES_HPP
+
+#include <string>
+
+
+struct SecurityInfo {
+    std::string ticker;
+    std::string name;
+    std::string uid;
+    std::string figi;
+    std::string classCode;
+    std::string currency;
+    int lot = 0;
+
+    double lastPrice = 0.0;
+    double bestBid = 0.0;
+    double bestAsk = 0.0;
+};
+
+struct BuyResult {
+    std::string orderId;
+    std::string executionStatus;
+    long long lotsRequested = 0;
+    long long lotsExecuted = 0;
+};
+
+
+#endif /*TRADE_BOT_TYPES_HPP*/
