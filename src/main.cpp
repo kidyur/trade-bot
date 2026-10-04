@@ -1,28 +1,3 @@
-// main.cpp
-//
-// T-Invest API example.
-// - Client owns a replaceable transport via composition.
-// - RestTransport is a working REST implementation.
-// - GrpcTransport keeps the same interface and is the extension point for gRPC.
-// - main() finds the ETF "ВИМ Ликвидность" (ticker LQDT), reads its order book
-//   and prints the current quote.
-//
-// Dependencies:
-//   libcurl
-//   nlohmann/json
-//
-// Build (Debian/Ubuntu):
-//   g++ -std=c++20 -O2 -Wall -Wextra main.cpp -lcurl -o tinvest_example
-//
-// Run:
-//   export TINVEST_TOKEN='your_read_or_trade_token'
-//   ./tinvest_example
-//
-// To actually call buy(), also set:
-//   export TINVEST_ACCOUNT_ID='your_account_id'
-//
-// NOTE: main() DOES NOT place an order.
-
 
 #include <string>
 #include <cstdlib>
