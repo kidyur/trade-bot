@@ -74,7 +74,7 @@ target_link_libraries(benchmarks
 )
 
 # -------------------------
-# Executable
+# Executables
 # -------------------------
 
 add_executable(main
@@ -92,3 +92,13 @@ target_link_libraries(main
     PRIVATE
         trade
 )
+
+add_executable(candles_export
+    tools/candles_export.cpp
+)
+
+target_link_libraries(candles_export
+    PRIVATE
+        trade
+)
+

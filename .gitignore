@@ -1,5 +1,8 @@
 build/
 
+todo.md
+*.csv
+
 # Prerequisites
 *.d
 

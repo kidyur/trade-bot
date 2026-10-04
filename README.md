@@ -21,3 +21,9 @@ Buy, sell, repeat.
     1) gets current info about LQDT
     2) gets info about LQDT candles for past three hours and prints to stdout
     3) writes info about this interval to LQDT.csv file  
+
+
+## Services
+
+**candles_export** - get the data about candles in .csv format. Supports different 
+ranges and intervals.
