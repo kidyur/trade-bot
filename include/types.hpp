@@ -4,6 +4,10 @@
 
 #include <string>
 
+struct BuyRequest {
+    long long lots;
+    double limitPrice;
+};
 
 struct SecurityInfo {
     std::string ticker;

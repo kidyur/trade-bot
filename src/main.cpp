@@ -32,6 +32,7 @@
 #include "client.hpp"
 #include "types.hpp"
 #include "rest_transport.hpp"
+#include "best_ask_buy_strategy.hpp"
 
 
 
@@ -60,7 +61,10 @@ int main() {
             std::make_unique<RestTransport>(
                 token, accountId);
 
-        Client client(std::move(transport));
+        auto buyStrategy = 
+            std::make_unique<BestAskBuyStrategy>();
+
+        Client client(std::move(transport), std::move(buyStrategy));
 
         const SecurityInfo lqdt =
             client.getSecurity("LQDT");

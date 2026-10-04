@@ -5,22 +5,50 @@
 #include <memory>
 #include "types.hpp"
 #include "itransport.hpp"
+#include "ibuy_strategy.hpp"
 
 
 class Client {
 public:
-    explicit Client(std::unique_ptr<ITransport> transport);
+    explicit Client(
+        std::unique_ptr<ITransport> transport,
+        std::unique_ptr<IBuyStrategy> buyStrategy
+    );
 
 
     SecurityInfo getSecurity(const std::string& ticker);
 
 
-    BuyResult buy(const SecurityInfo& security,
-                  long long lots,
-                  double limitPrice);
+    BuyResult buyLots(
+        const std::string& ticker,
+        long long lots
+    );
+
+
+    BuyResult buyForBudget(
+        const std::string& ticker,
+        double maxBudget
+    );
+
+
+    BuyResult buyWithStrategy(
+        const std::string& ticker
+    );
+
+
+    BuyResult executeBuy(
+        const SecurityInfo& security,
+        const BuyRequest& request
+    );
+
+
+    void setBuyStrategy(
+        std::unique_ptr<IBuyStrategy> strategy
+    );
 
 private:
     std::unique_ptr<ITransport> transport_;
+    std::unique_ptr<IBuyStrategy> buyStrategy_;
 };
 
 
