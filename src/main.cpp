@@ -6,7 +6,7 @@
 #include <memory>
 #include "client.hpp"
 #include "types.hpp"
-#include "rest_transport.hpp"
+#include "tbank_rest_transport.hpp"
 #include "best_ask_buy_strategy.hpp"
 #include "pandas_bridge.hpp"
 
@@ -16,84 +16,6 @@ static std::string envOrEmpty(const char* name) {
     return value ? std::string(value) : std::string();
 }
 
-
-void getCandles() 
-{
-    try {
-        const std::string accountId =
-            envOrEmpty("TINVEST_ACCOUNT_ID");
-
-        const std::string token = std::getenv("TINVEST_TOKEN");
-
-        if (token.empty()) {
-            std::cerr
-                << "Set TINVEST_TOKEN first.\n"
-                << "Example:\n"
-                << "  export TINVEST_TOKEN='...'\n";
-            return;
-        }
-
-        auto transport =
-            std::make_unique<RestTransport>(
-                token, accountId);
-
-        auto buyStrategy = 
-            std::make_unique<BestAskBuyStrategy>();
-
-        Client client(std::move(transport), std::move(buyStrategy));
-
-        const InstrumentInfo instrument =
-            client.getInstrument("LQDT");
-
-        const auto to =
-            std::chrono::system_clock::now();
-
-        const auto from =
-            to - std::chrono::hours(3);
-
-        const auto candles =
-            client.getCandles(
-                instrument,
-                from,
-                to,
-                CandleInterval::Minute1
-            );
-
-        candlesToCsv(
-            candles,
-            "lqdt.csv"
-        );
-
-        std::cout
-            << "Received candles: "
-            << candles.size()
-            << "\n\n";
-
-        for (const auto& candle : candles) {
-            const std::time_t time =
-                std::chrono::system_clock::to_time_t(
-                    candle.time
-                );
-
-            std::cout
-                << std::put_time(
-                    std::gmtime(&time),
-                    "%Y-%m-%d %H:%M"
-                )
-                << " | O: " << candle.open
-                << " H: " << candle.high
-                << " L: " << candle.low
-                << " C: " << candle.close
-                << " V: " << candle.volume
-                << '\n';
-        }
-    } catch (const std::exception& e) {
-        std::cerr 
-            << "Error: "
-            << e.what() << '\n';
-        return;
-    }
-}
 
 int main() {
     try {
@@ -112,7 +34,7 @@ int main() {
             envOrEmpty("TINVEST_ACCOUNT_ID");
 
         auto transport =
-            std::make_unique<RestTransport>(
+            std::make_unique<TBankRestTransport>(
                 token, accountId);
 
         auto buyStrategy = 
@@ -144,8 +66,6 @@ int main() {
             << lqdt.bestBid << '\n'
             << "Best ask:   "
             << lqdt.bestAsk << '\n';
-
-            getCandles();
 
             return 0;
         } catch (const std::exception& e) {

@@ -1,8 +1,8 @@
 
-#ifndef TRADE_BOT_GRPC_TRANSPORT_HPP
-#define TRADE_BOT_GRPC_TRANSPORT_HPP
+#ifndef TRADE_BOT_TBANK_GRPC_TRANSPORT_HPP
+#define TRADE_BOT_TBANK_GRPC_TRANSPORT_HPP
 
-// Same protocol-independent contract as RestTransport.
+// Same protocol-independent contract as TBankRestTransport.
 //
 // A real C++ gRPC implementation of T-Invest needs the C++ classes generated
 // from T-Invest .proto files (plus grpc++/protobuf). Those generated classes
@@ -43,4 +43,4 @@ private:
 };
 
 
-#endif /*TRADE_BOT_GRPC_TRANSPORT_HPP*/
+#endif /*TRADE_BOT_TBANK_GRPC_TRANSPORT_HPP*/

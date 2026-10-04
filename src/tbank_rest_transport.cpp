@@ -5,13 +5,13 @@
 #include <iomanip>
 #include <sstream>
 #include <stdexcept>
-#include "rest_transport.hpp"
+#include "tbank_rest_transport.hpp"
 
 
 using json = nlohmann::json;
 
 
-RestTransport::RestTransport(std::string token,
+TBankRestTransport::TBankRestTransport(std::string token,
                 std::string accountId,
                 std::string baseUrl)
     : token_(std::move(token)),
@@ -30,7 +30,7 @@ RestTransport::RestTransport(std::string token,
 }
 
 
-InstrumentInfo RestTransport::getInstrument(const std::string& ticker) {
+InstrumentInfo TBankRestTransport::getInstrument(const std::string& ticker) {
     // 1. Search by ticker/name.
     const json found = post(
         "/tinkoff.public.invest.api.contract.v1.InstrumentsService/"
@@ -120,7 +120,7 @@ InstrumentInfo RestTransport::getInstrument(const std::string& ticker) {
     return result;
 }
 
-BuyResult RestTransport::buy(const InstrumentInfo& instrument,
+BuyResult TBankRestTransport::buy(const InstrumentInfo& instrument,
                 long long lots,
                 double limitPrice) {
     if (accountId_.empty()) {
@@ -162,7 +162,7 @@ BuyResult RestTransport::buy(const InstrumentInfo& instrument,
 }
 
 
-size_t RestTransport::writeCallback(char* ptr,
+size_t TBankRestTransport::writeCallback(char* ptr,
                             size_t size,
                             size_t nmemb,
                             void* userdata) {
@@ -172,7 +172,7 @@ size_t RestTransport::writeCallback(char* ptr,
     return bytes;
 }
 
-json RestTransport::post(const std::string& path, const json& body) const {
+json TBankRestTransport::post(const std::string& path, const json& body) const {
     CURL* curl = curl_easy_init();
     if (!curl) {
         throw std::runtime_error("curl_easy_init failed");
@@ -251,7 +251,7 @@ json RestTransport::post(const std::string& path, const json& body) const {
     return parsed;
 }
 
-long long RestTransport::parseInt64(const json& obj,
+long long TBankRestTransport::parseInt64(const json& obj,
                             const std::string& key) {
     if (!obj.contains(key)) {
         return 0;
@@ -267,7 +267,7 @@ long long RestTransport::parseInt64(const json& obj,
     return 0;
 }
 
-double RestTransport::quotationToDouble(const json& quotation) {
+double TBankRestTransport::quotationToDouble(const json& quotation) {
     const long long units =
         parseInt64(quotation, "units");
 
@@ -286,7 +286,7 @@ double RestTransport::quotationToDouble(const json& quotation) {
             static_cast<double>(nano) / 1'000'000'000.0;
 }
 
-json RestTransport::doubleToQuotation(double value) {
+json TBankRestTransport::doubleToQuotation(double value) {
     const double integerPart = std::trunc(value);
     long long units =
         static_cast<long long>(integerPart);
@@ -310,7 +310,7 @@ json RestTransport::doubleToQuotation(double value) {
     };
 }
 
-std::string RestTransport::uuidV4() {
+std::string TBankRestTransport::uuidV4() {
     std::random_device rd;
     std::mt19937_64 gen(rd());
     std::uniform_int_distribution<unsigned int> byte(0, 255);
@@ -343,7 +343,7 @@ std::string RestTransport::uuidV4() {
 }
 
 
-std::vector<Candle> RestTransport::getCandles(
+std::vector<Candle> TBankRestTransport::getCandles(
     const InstrumentInfo& instrument,
     std::chrono::system_clock::time_point from,
     std::chrono::system_clock::time_point to,
@@ -424,7 +424,7 @@ std::vector<Candle> RestTransport::getCandles(
     return candles;
 }
 
-std::string RestTransport::candleIntervalToString(
+std::string TBankRestTransport::candleIntervalToString(
     CandleInterval interval
 )
 {
@@ -450,7 +450,7 @@ std::string RestTransport::candleIntervalToString(
     );
 }
 
-std::string RestTransport::toIso8601(
+std::string TBankRestTransport::toIso8601(
     std::chrono::system_clock::time_point time
 )
 {
@@ -476,7 +476,7 @@ std::string RestTransport::toIso8601(
 }
 
 std::chrono::system_clock::time_point
-RestTransport::parseIso8601(
+TBankRestTransport::parseIso8601(
     const std::string& value
 )
 {

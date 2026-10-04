@@ -1,5 +1,5 @@
-#ifndef TRADE_BOT_REST_TRANSPORT_HPP
-#define TRADE_BOT_REST_TRANSPORT_HPP
+#ifndef TRADE_BOT_TBANK_REST_TRANSPORT_HPP
+#define TRADE_BOT_TBANK_REST_TRANSPORT_HPP
 
 
 #include <nlohmann/json.hpp>
@@ -12,15 +12,15 @@
 
 using json = nlohmann::json;
 
-class RestTransport final : public ITransport {
+class TBankRestTransport final : public ITransport {
 public:
-    RestTransport(std::string token,
+    TBankRestTransport(std::string token,
                   std::string accountId = {},
                   std::string baseUrl =
                       "https://invest-public-api.tbank.ru/rest");
 
 
-    ~RestTransport() override {
+    ~TBankRestTransport() override {
         curl_global_cleanup();
     }
 
@@ -77,4 +77,4 @@ private:
     );
 };
 
-#endif /*TRADE_BOT_REST_TRANSPORT_HPP*/
+#endif /*TRADE_BOT_TBANK_REST_TRANSPORT_HPP*/

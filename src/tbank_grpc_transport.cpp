@@ -1,5 +1,5 @@
 
-#include "grpc_transport.hpp"
+#include "tbank_grpc_transport.hpp"
 
 
 GrpcTransport::GrpcTransport(std::string token,
@@ -12,7 +12,7 @@ InstrumentInfo GrpcTransport::getInstrument(
     const std::string& /*ticker*/) {
     throw std::runtime_error(
         "GrpcTransport requires T-Invest generated protobuf/"
-        "gRPC C++ stubs. RestTransport is fully functional in "
+        "gRPC C++ stubs. TBankRestTransport is fully functional in "
         "this one-file example.");
 }
 
@@ -22,6 +22,6 @@ BuyResult GrpcTransport::buy(const InstrumentInfo& /*instrument*/,
                 double /*limitPrice*/) {
     throw std::runtime_error(
         "GrpcTransport requires T-Invest generated protobuf/"
-        "gRPC C++ stubs. RestTransport is fully functional in "
+        "gRPC C++ stubs. TBankRestTransport is fully functional in "
         "this one-file example.");
 }

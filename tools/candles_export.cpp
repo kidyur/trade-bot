@@ -7,7 +7,7 @@
 
 #include "client.hpp"
 #include "pandas_bridge.hpp"
-#include "rest_transport.hpp"
+#include "tbank_rest_transport.hpp"
 #include "best_ask_buy_strategy.hpp"
 
 std::chrono::system_clock::duration parseRange(
@@ -77,7 +77,7 @@ std::unique_ptr<ITransport> createTransport(
             );
         }
 
-        return std::make_unique<RestTransport>(
+        return std::make_unique<TBankRestTransport>(
             token
         );
     }
