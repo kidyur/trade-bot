@@ -33,7 +33,7 @@
 #include "types.hpp"
 #include "rest_transport.hpp"
 #include "best_ask_buy_strategy.hpp"
-
+#include "pandas_bridge.hpp"
 
 
 static std::string envOrEmpty(const char* name) {
@@ -83,6 +83,11 @@ void getCandles()
                 to,
                 CandleInterval::Minute1
             );
+
+        candlesToCsv(
+            candles,
+            "lqdt.csv"
+        );
 
         std::cout
             << "Received candles: "

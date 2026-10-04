@@ -33,6 +33,7 @@ add_library(trade
     src/client.cpp
     src/rest_transport.cpp
     src/grpc_transport.cpp
+    src/pandas_bridge.cpp
 )
 
 target_include_directories(trade
