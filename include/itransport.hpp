@@ -16,6 +16,14 @@ public:
     virtual BuyResult buy(const InstrumentInfo& instrument,
                           long long lots,
                           double limitPrice) = 0;
+    
+                          
+    virtual std::vector<Candle> getCandles(
+        const InstrumentInfo& instrument,
+        std::chrono::system_clock::time_point from,
+        std::chrono::system_clock::time_point to,
+        CandleInterval interval
+    ) = 0;
 };
 
 

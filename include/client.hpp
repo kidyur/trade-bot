@@ -46,6 +46,14 @@ public:
         std::unique_ptr<IBuyStrategy> strategy
     );
 
+    
+    std::vector<Candle> getCandles(
+        const InstrumentInfo& instrument,
+        std::chrono::system_clock::time_point from,
+        std::chrono::system_clock::time_point to,
+        CandleInterval interval
+    );
+
 private:
     std::unique_ptr<ITransport> transport_;
     std::unique_ptr<IBuyStrategy> buyStrategy_;

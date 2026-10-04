@@ -1,7 +1,12 @@
 
 #include <nlohmann/json.hpp>
 #include <random>
+#include <ctime>
+#include <iomanip>
+#include <sstream>
+#include <stdexcept>
 #include "rest_transport.hpp"
+
 
 using json = nlohmann::json;
 
@@ -335,4 +340,165 @@ std::string RestTransport::uuidV4() {
     }
 
     return out.str();
+}
+
+
+std::vector<Candle> RestTransport::getCandles(
+    const InstrumentInfo& instrument,
+    std::chrono::system_clock::time_point from,
+    std::chrono::system_clock::time_point to,
+    CandleInterval interval
+)
+{
+    if (from >= to) {
+        throw std::invalid_argument(
+            "from must be earlier than to"
+        );
+    }
+
+    if (instrument.uid.empty()) {
+        throw std::invalid_argument(
+            "instrument uid is empty"
+        );
+    }
+
+    const nlohmann::json request = {
+        {"from", toIso8601(from)},
+        {"to", toIso8601(to)},
+        {"interval", candleIntervalToString(interval)},
+        {"instrumentId", instrument.uid}
+    };
+
+    const nlohmann::json response = post(
+        "/tinkoff.public.invest.api.contract.v1."
+        "MarketDataService/GetCandles",
+        request
+    );
+
+    if (!response.contains("candles")) {
+        throw std::runtime_error(
+            "GetCandles response does not contain candles"
+        );
+    }
+
+    std::vector<Candle> candles;
+
+    const auto& jsonCandles =
+        response.at("candles");
+
+    candles.reserve(jsonCandles.size());
+
+    for (const auto& item : jsonCandles) {
+        Candle candle{
+            .open = quotationToDouble(
+                item.at("open")
+            ),
+
+            .high = quotationToDouble(
+                item.at("high")
+            ),
+
+            .low = quotationToDouble(
+                item.at("low")
+            ),
+
+            .close = quotationToDouble(
+                item.at("close")
+            ),
+
+            .volume = parseInt64(
+                item,
+                "volume"
+            ),
+
+            .time = parseIso8601(
+                item.at("time").get<std::string>()
+            )
+        };
+
+        candles.push_back(
+            std::move(candle)
+        );
+    }
+
+    return candles;
+}
+
+std::string RestTransport::candleIntervalToString(
+    CandleInterval interval
+)
+{
+    switch (interval) {
+        case CandleInterval::Minute1:
+            return "CANDLE_INTERVAL_1_MIN";
+
+        case CandleInterval::Minute5:
+            return "CANDLE_INTERVAL_5_MIN";
+
+        case CandleInterval::Minute15:
+            return "CANDLE_INTERVAL_15_MIN";
+
+        case CandleInterval::Hour1:
+            return "CANDLE_INTERVAL_HOUR";
+
+        case CandleInterval::Day1:
+            return "CANDLE_INTERVAL_DAY";
+    }
+
+    throw std::invalid_argument(
+        "unsupported candle interval"
+    );
+}
+
+std::string RestTransport::toIso8601(
+    std::chrono::system_clock::time_point time
+)
+{
+    const std::time_t rawTime =
+        std::chrono::system_clock::to_time_t(time);
+
+    std::tm utcTime{};
+
+    gmtime_r(
+        &rawTime,
+        &utcTime
+    );
+
+    std::ostringstream stream;
+
+    stream
+        << std::put_time(
+            &utcTime,
+            "%Y-%m-%dT%H:%M:%SZ"
+        );
+
+    return stream.str();
+}
+
+std::chrono::system_clock::time_point
+RestTransport::parseIso8601(
+    const std::string& value
+)
+{
+    std::tm time{};
+
+    std::istringstream stream(value);
+
+    stream >> std::get_time(
+        &time,
+        "%Y-%m-%dT%H:%M:%S"
+    );
+
+    if (stream.fail()) {
+        throw std::runtime_error(
+            "invalid ISO8601 timestamp: " + value
+        );
+    }
+
+    const std::time_t rawTime =
+        timegm(&time);
+
+    return std::chrono::system_clock::from_time_t(
+        rawTime
+    );
 }

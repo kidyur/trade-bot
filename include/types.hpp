@@ -3,6 +3,7 @@
 #define TRADE_BOT_TYPES_HPP
 
 #include <string>
+#include <chrono>
 
 struct BuyRequest {
     long long lots;
@@ -28,6 +29,25 @@ struct BuyResult {
     std::string executionStatus;
     long long lotsRequested = 0;
     long long lotsExecuted = 0;
+};
+
+enum class CandleInterval {
+    Minute1,
+    Minute5,
+    Minute15,
+    Hour1,
+    Day1
+};
+
+struct Candle {
+    double open;
+    double high;
+    double low;
+    double close;
+
+    long long volume;
+
+    std::chrono::system_clock::time_point time;
 };
 
 

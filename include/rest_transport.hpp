@@ -5,6 +5,8 @@
 #include <nlohmann/json.hpp>
 #include <curl/curl.h>
 #include <string>
+#include <vector>
+#include <chrono>
 #include "itransport.hpp"
 #include "types.hpp"
 
@@ -30,6 +32,12 @@ public:
                   long long lots,
                   double limitPrice);
 
+
+    std::vector<Candle> getCandles(
+                const InstrumentInfo& instrument,
+                std::chrono::system_clock::time_point from,
+                std::chrono::system_clock::time_point to,
+                CandleInterval interval);
 private:
     std::string token_;
     std::string accountId_;
@@ -56,6 +64,17 @@ private:
 
 
     static std::string uuidV4();
+
+ 
+    std::string candleIntervalToString(CandleInterval interval);
+
+
+    std::string toIso8601(std::chrono::system_clock::time_point time);
+
+
+    std::chrono::system_clock::time_point parseIso8601(
+        const std::string& value
+    );
 };
 
 #endif /*TRADE_BOT_REST_TRANSPORT_HPP*/

@@ -162,3 +162,19 @@ BuyResult Client::executeBuy(
         request.limitPrice
     );
 }
+
+
+std::vector<Candle> Client::getCandles(
+    const InstrumentInfo& instrument,
+    std::chrono::system_clock::time_point from,
+    std::chrono::system_clock::time_point to,
+    CandleInterval interval
+)
+{
+    return transport_->getCandles(
+        instrument,
+        from,
+        to,
+        interval
+    );
+}
