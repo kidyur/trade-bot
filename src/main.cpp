@@ -1,78 +1,104 @@
-
-#include <string>
 #include <cstdlib>
 #include <iostream>
-#include <stdexcept>
 #include <memory>
+#include <stdexcept>
+#include <string>
+
 #include "client.hpp"
-#include "types.hpp"
-#include "tbank_rest_transport.hpp"
 #include "best_ask_buy_strategy.hpp"
-#include "pandas_bridge.hpp"
+#include "tbank_rest_transport.hpp"
 
 
-static std::string envOrEmpty(const char* name) {
+static std::string getEnvOrThrow(const char* name)
+{
     const char* value = std::getenv(name);
-    return value ? std::string(value) : std::string();
+
+    if (value == nullptr || *value == '\0') {
+        throw std::runtime_error(
+            std::string("environment variable is not set: ") + name
+        );
+    }
+
+    return value;
 }
 
 
-int main() {
+int main()
+{
     try {
         const std::string token =
-            envOrEmpty("TINVEST_TOKEN");
-
-        if (token.empty()) {
-            std::cerr
-                << "Set TINVEST_TOKEN first.\n"
-                << "Example:\n"
-                << "  export TINVEST_TOKEN='...'\n";
-            return 2;
-        }
+            getEnvOrThrow("TINVEST_TOKEN");
 
         const std::string accountId =
-            envOrEmpty("TINVEST_ACCOUNT_ID");
+            getEnvOrThrow("TINVEST_ACCOUNT_ID");
+
 
         auto transport =
             std::make_unique<TBankRestTransport>(
-                token, accountId);
+                token,
+                accountId,
+                "https://invest-public-api.tbank.ru/rest"
+            );
 
-        auto buyStrategy = 
+
+        auto strategy =
             std::make_unique<BestAskBuyStrategy>();
 
-        Client client(std::move(transport), std::move(buyStrategy));
 
-        const InstrumentInfo lqdt =
+        Client client(
+            std::move(transport),
+            std::move(strategy)
+        );
+
+
+        const InstrumentInfo instrument =
             client.getInstrument("LQDT");
 
+
         std::cout
-            << "Instrument: "
-            << lqdt.name << '\n'
-            << "Ticker:     "
-            << lqdt.ticker << '\n'
-            << "UID:        "
-            << lqdt.uid << '\n'
-            << "FIGI:       "
-            << lqdt.figi << '\n'
-            << "ClassCode:  "
-            << lqdt.classCode << '\n'
-            << "Lot:        "
-            << lqdt.lot << '\n'
-            << "Currency:   "
-            << lqdt.currency << '\n'
-            << "Last:       "
-            << lqdt.lastPrice << '\n'
-            << "Best bid:   "
-            << lqdt.bestBid << '\n'
-            << "Best ask:   "
-            << lqdt.bestAsk << '\n';
+            << "Instrument: " << instrument.name << '\n'
+            << "Ticker:     " << instrument.ticker << '\n'
+            << "UID:        " << instrument.uid << '\n'
+            << "Lot size:   " << instrument.lot << '\n'
+            << "Best ask:   " << instrument.bestAsk << '\n'
+            << '\n';
 
-            return 0;
-        } catch (const std::exception& e) {
-            std::cerr << "Error: "
-            << e.what() << '\n';
-            return 1;
-        }
-        
+
+        std::cout
+            << "WARNING: sending REAL BUY order for 1 lot of LQDT\n";
+
+
+        const BuyResult result =
+            client.buyLots(
+                "LQDT",
+                1
+            );
+
+
+        std::cout
+            << "\nOrder sent\n"
+            << "Order ID:       "
+            << result.orderId
+            << '\n'
+            << "Status:         "
+            << result.executionStatus
+            << '\n'
+            << "Lots requested: "
+            << result.lotsRequested
+            << '\n'
+            << "Lots executed:  "
+            << result.lotsExecuted
+            << '\n';
+
+
+        return 0;
+    }
+    catch (const std::exception& exception) {
+        std::cerr
+            << "Error: "
+            << exception.what()
+            << '\n';
+
+        return 1;
+    }
 }
-

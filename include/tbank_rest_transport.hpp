@@ -25,19 +25,19 @@ public:
     }
 
 
-    InstrumentInfo getInstrument(const std::string& ticker);
+    InstrumentInfo getInstrument(const std::string& ticker) override;
 
 
     BuyResult buy(const InstrumentInfo& instrument,
                   long long lots,
-                  double limitPrice);
+                  double limitPrice) override;
 
 
     std::vector<Candle> getCandles(
                 const InstrumentInfo& instrument,
                 std::chrono::system_clock::time_point from,
                 std::chrono::system_clock::time_point to,
-                CandleInterval interval);
+                CandleInterval interval) override;
 private:
     std::string token_;
     std::string accountId_;
@@ -65,6 +65,9 @@ private:
 
     static std::string uuidV4();
 
+
+    static std::string generateOrderId();
+    
  
     std::string candleIntervalToString(CandleInterval interval);
 

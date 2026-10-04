@@ -120,43 +120,104 @@ InstrumentInfo TBankRestTransport::getInstrument(const std::string& ticker) {
     return result;
 }
 
-BuyResult TBankRestTransport::buy(const InstrumentInfo& instrument,
-                long long lots,
-                double limitPrice) {
-    if (accountId_.empty()) {
-        throw std::runtime_error(
-            "TINVEST_ACCOUNT_ID is required for buy()");
+BuyResult TBankRestTransport::buy(
+    const InstrumentInfo& instrument,
+    long long lots,
+    double limitPrice
+)
+{
+    if (lots <= 0) {
+        throw std::invalid_argument(
+            "lots must be greater than zero"
+        );
+    }
+
+    if (limitPrice <= 0.0) {
+        throw std::invalid_argument(
+            "limitPrice must be greater than zero"
+        );
     }
 
     if (instrument.uid.empty()) {
         throw std::invalid_argument(
-            "instrument UID must not be empty");
+            "instrument uid is empty"
+        );
     }
 
-    const json response = post(
-        "/tinkoff.public.invest.api.contract.v1.OrdersService/"
-        "PostOrder",
+    const std::string requestId =
+        generateOrderId();
+
+    const nlohmann::json request = {
         {
-            {"quantity", std::to_string(lots)},
-            {"price", doubleToQuotation(limitPrice)},
-            {"direction", "ORDER_DIRECTION_BUY"},
-            {"accountId", accountId_},
-            {"orderType", "ORDER_TYPE_LIMIT"},
-            {"orderId", uuidV4()},
-            {"instrumentId", instrument.uid},
-            {"timeInForce", "TIME_IN_FORCE_FILL_OR_KILL"},
-            {"priceType", "PRICE_TYPE_CURRENCY"},
-            {"confirmMarginTrade", false}
-        });
+            "quantity",
+            std::to_string(lots)
+        },
+        {
+            "price",
+            doubleToQuotation(limitPrice)
+        },
+        {
+            "direction",
+            "ORDER_DIRECTION_BUY"
+        },
+        {
+            "accountId",
+            accountId_
+        },
+        {
+            "orderType",
+            "ORDER_TYPE_LIMIT"
+        },
+        {
+            "orderId",
+            requestId
+        },
+        {
+            "instrumentId",
+            instrument.uid
+        },
+        {
+            "timeInForce",
+            "TIME_IN_FORCE_FILL_OR_KILL"
+        },
+        {
+            "priceType",
+            "PRICE_TYPE_CURRENCY"
+        },
+        {
+            "confirmMarginTrade",
+            false
+        }
+    };
+
+    const nlohmann::json response = post(
+        "/tinkoff.public.invest.api.contract.v1."
+        "OrdersService/PostOrder",
+        request
+    );
 
     BuyResult result;
-    result.orderId = response.value("orderId", "");
+
+    result.orderId =
+        response.value("orderId", "");
+
     result.executionStatus =
-        response.value("executionReportStatus", "");
+        response.value(
+            "executionReportStatus",
+            ""
+        );
+
     result.lotsRequested =
-        parseInt64(response, "lotsRequested");
+        parseInt64(
+            response,
+            "lotsRequested"
+        );
+
     result.lotsExecuted =
-        parseInt64(response, "lotsExecuted");
+        parseInt64(
+            response,
+            "lotsExecuted"
+        );
 
     return result;
 }
@@ -501,4 +562,41 @@ TBankRestTransport::parseIso8601(
     return std::chrono::system_clock::from_time_t(
         rawTime
     );
+}
+
+
+std::string
+TBankRestTransport::generateOrderId()
+{
+    static std::random_device rd;
+    static std::mt19937_64 gen(rd());
+
+    std::uniform_int_distribution<
+        unsigned long long
+    > dist;
+
+    const auto a = dist(gen);
+    const auto b = dist(gen);
+
+    std::ostringstream stream;
+
+    stream
+        << std::hex
+        << std::setfill('0')
+        << std::setw(8)
+        << ((a >> 32) & 0xffffffff)
+        << '-'
+        << std::setw(4)
+        << ((a >> 16) & 0xffff)
+        << '-'
+        << std::setw(4)
+        << ((a & 0x0fff) | 0x4000)
+        << '-'
+        << std::setw(4)
+        << (((b >> 48) & 0x3fff) | 0x8000)
+        << '-'
+        << std::setw(12)
+        << (b & 0xffffffffffffULL);
+
+    return stream.str();
 }
