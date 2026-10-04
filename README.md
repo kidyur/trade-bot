@@ -18,9 +18,7 @@ Buy, sell, repeat.
 2) `build/$your_build_type/main`
 
 Now 'main' does:
-1) gets current info about LQDT
-2) gets info about LQDT candles for past three hours and prints to stdout
-3) writes info about this interval to LQDT.csv file  
+1) buy 1 lot LQDT
 
 
 ## Services
