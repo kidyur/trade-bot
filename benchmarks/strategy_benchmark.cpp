@@ -8,7 +8,7 @@ static void BM_BestAskBuyStrategy(
     benchmark::State& state
 )
 {
-    SecurityInfo security{
+    InstrumentInfo instrument{
         .ticker = "LQDT",
         .name = "VIM Liquidity",
         .lot = 1,
@@ -19,7 +19,7 @@ static void BM_BestAskBuyStrategy(
 
     for (auto _ : state) {
         BuyRequest request =
-            strategy.makeBuyRequest(security);
+            strategy.makeBuyRequest(instrument);
 
         benchmark::DoNotOptimize(request);
     }

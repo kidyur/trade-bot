@@ -9,7 +9,7 @@ public:
     virtual ~IBuyStrategy() = default;
 
     virtual BuyRequest makeBuyRequest(
-        const SecurityInfo& security
+        const InstrumentInfo& instrument
     ) = 0;
 };
 

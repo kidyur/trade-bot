@@ -8,7 +8,7 @@ GrpcTransport::GrpcTransport(std::string token,
         accountId_(std::move(accountId)) {}
 
 
-SecurityInfo GrpcTransport::getSecurity(
+InstrumentInfo GrpcTransport::getInstrument(
     const std::string& /*ticker*/) {
     throw std::runtime_error(
         "GrpcTransport requires T-Invest generated protobuf/"
@@ -17,7 +17,7 @@ SecurityInfo GrpcTransport::getSecurity(
 }
 
 
-BuyResult GrpcTransport::buy(const SecurityInfo& /*security*/,
+BuyResult GrpcTransport::buy(const InstrumentInfo& /*instrument*/,
                 long long /*lots*/,
                 double /*limitPrice*/) {
     throw std::runtime_error(

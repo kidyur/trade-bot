@@ -23,10 +23,10 @@ public:
     }
 
 
-    SecurityInfo getSecurity(const std::string& ticker);
+    InstrumentInfo getInstrument(const std::string& ticker);
 
 
-    BuyResult buy(const SecurityInfo& security,
+    BuyResult buy(const InstrumentInfo& instrument,
                   long long lots,
                   double limitPrice);
 

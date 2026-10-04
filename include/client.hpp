@@ -16,7 +16,7 @@ public:
     );
 
 
-    SecurityInfo getSecurity(const std::string& ticker);
+    InstrumentInfo getInstrument(const std::string& ticker);
 
 
     BuyResult buyLots(
@@ -37,7 +37,7 @@ public:
 
 
     BuyResult executeBuy(
-        const SecurityInfo& security,
+        const InstrumentInfo& instrument,
         const BuyRequest& request
     );
 

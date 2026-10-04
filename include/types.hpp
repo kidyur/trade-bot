@@ -9,7 +9,7 @@ struct BuyRequest {
     double limitPrice;
 };
 
-struct SecurityInfo {
+struct InstrumentInfo {
     std::string ticker;
     std::string name;
     std::string uid;

@@ -10,10 +10,10 @@
 class BestAskBuyStrategy final : public IBuyStrategy {
 public:
     BuyRequest makeBuyRequest(
-        const SecurityInfo& security
+        const InstrumentInfo& instrument
     ) override
     {
-        if (security.bestAsk <= 0.0) {
+        if (instrument.bestAsk <= 0.0) {
             throw std::runtime_error(
                 "invalid best ask price"
             );
@@ -21,7 +21,7 @@ public:
 
         return BuyRequest{
             .lots = 1,
-            .limitPrice = security.bestAsk
+            .limitPrice = instrument.bestAsk
         };
     }
 };

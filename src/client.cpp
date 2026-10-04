@@ -19,8 +19,8 @@ Client::Client(
 }
 
 
-SecurityInfo Client::getSecurity(const std::string& ticker) {
-    return transport_->getSecurity(ticker);
+InstrumentInfo Client::getInstrument(const std::string& ticker) {
+    return transport_->getInstrument(ticker);
 }
 
 
@@ -35,10 +35,10 @@ BuyResult Client::buyLots(
         );
     }
 
-    SecurityInfo security =
-        transport_->getSecurity(ticker);
+    InstrumentInfo instrument =
+        transport_->getInstrument(ticker);
 
-    if (security.bestAsk <= 0.0) {
+    if (instrument.bestAsk <= 0.0) {
         throw std::runtime_error(
             "invalid best ask price"
         );
@@ -46,11 +46,11 @@ BuyResult Client::buyLots(
 
     BuyRequest request{
         .lots = lots,
-        .limitPrice = security.bestAsk
+        .limitPrice = instrument.bestAsk
     };
 
     return executeBuy(
-        security,
+        instrument,
         request
     );
 }
@@ -67,23 +67,23 @@ BuyResult Client::buyForBudget(
         );
     }
 
-    SecurityInfo security =
-        transport_->getSecurity(ticker);
+    InstrumentInfo instrument =
+        transport_->getInstrument(ticker);
 
-    if (security.bestAsk <= 0.0) {
+    if (instrument.bestAsk <= 0.0) {
         throw std::runtime_error(
             "invalid best ask price"
         );
     }
 
-    if (security.lot <= 0) {
+    if (instrument.lot <= 0) {
         throw std::runtime_error(
             "invalid lot size"
         );
     }
 
     const double lotPrice =
-        security.bestAsk * security.lot;
+        instrument.bestAsk * instrument.lot;
 
     const long long lots =
         static_cast<long long>(
@@ -98,11 +98,11 @@ BuyResult Client::buyForBudget(
 
     BuyRequest request{
         .lots = lots,
-        .limitPrice = security.bestAsk
+        .limitPrice = instrument.bestAsk
     };
 
     return executeBuy(
-        security,
+        instrument,
         request
     );
 }
@@ -112,11 +112,11 @@ BuyResult Client::buyWithStrategy(
     const std::string& ticker
 )
 {
-    SecurityInfo security =
-        transport_->getSecurity(ticker);
+    InstrumentInfo instrument =
+        transport_->getInstrument(ticker);
 
     BuyRequest request =
-        buyStrategy_->makeBuyRequest(security);
+        buyStrategy_->makeBuyRequest(instrument);
 
     if (request.lots <= 0) {
         throw std::runtime_error(
@@ -131,7 +131,7 @@ BuyResult Client::buyWithStrategy(
     }
 
     return executeBuy(
-        security,
+        instrument,
         request
     );
 }
@@ -152,12 +152,12 @@ void Client::setBuyStrategy(
 
 
 BuyResult Client::executeBuy(
-    const SecurityInfo& security,
+    const InstrumentInfo& instrument,
     const BuyRequest& request
 )
 {
     return transport_->buy(
-        security,
+        instrument,
         request.lots,
         request.limitPrice
     );

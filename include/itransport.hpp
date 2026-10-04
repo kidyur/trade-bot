@@ -10,10 +10,10 @@ public:
     virtual ~ITransport() = default;
 
 
-    virtual SecurityInfo getSecurity(const std::string& ticker) = 0;
+    virtual InstrumentInfo getInstrument(const std::string& ticker) = 0;
 
 
-    virtual BuyResult buy(const SecurityInfo& security,
+    virtual BuyResult buy(const InstrumentInfo& instrument,
                           long long lots,
                           double limitPrice) = 0;
 };

@@ -29,11 +29,11 @@ public:
                   std::string accountId = {});
 
 
-    SecurityInfo getSecurity(
+    InstrumentInfo getInstrument(
         const std::string& /*ticker*/);
 
 
-    BuyResult buy(const SecurityInfo& /*security*/,
+    BuyResult buy(const InstrumentInfo& /*instrument*/,
                   long long /*lots*/,
                   double /*limitPrice*/) override;
 

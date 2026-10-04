@@ -66,8 +66,8 @@ int main() {
 
         Client client(std::move(transport), std::move(buyStrategy));
 
-        const SecurityInfo lqdt =
-            client.getSecurity("LQDT");
+        const InstrumentInfo lqdt =
+            client.getInstrument("LQDT");
 
         std::cout
             << "Instrument: "

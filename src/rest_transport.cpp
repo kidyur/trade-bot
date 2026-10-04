@@ -25,7 +25,7 @@ RestTransport::RestTransport(std::string token,
 }
 
 
-SecurityInfo RestTransport::getSecurity(const std::string& ticker) {
+InstrumentInfo RestTransport::getInstrument(const std::string& ticker) {
     // 1. Search by ticker/name.
     const json found = post(
         "/tinkoff.public.invest.api.contract.v1.InstrumentsService/"
@@ -78,7 +78,7 @@ SecurityInfo RestTransport::getSecurity(const std::string& ticker) {
 
     const auto& i = details["instrument"];
 
-    SecurityInfo result;
+    InstrumentInfo result;
     result.ticker = i.value("ticker", ticker);
     result.name = i.value("name", "");
     result.uid = i.value("uid", uid);
@@ -115,7 +115,7 @@ SecurityInfo RestTransport::getSecurity(const std::string& ticker) {
     return result;
 }
 
-BuyResult RestTransport::buy(const SecurityInfo& security,
+BuyResult RestTransport::buy(const InstrumentInfo& instrument,
                 long long lots,
                 double limitPrice) {
     if (accountId_.empty()) {
@@ -123,9 +123,9 @@ BuyResult RestTransport::buy(const SecurityInfo& security,
             "TINVEST_ACCOUNT_ID is required for buy()");
     }
 
-    if (security.uid.empty()) {
+    if (instrument.uid.empty()) {
         throw std::invalid_argument(
-            "security UID must not be empty");
+            "instrument UID must not be empty");
     }
 
     const json response = post(
@@ -138,7 +138,7 @@ BuyResult RestTransport::buy(const SecurityInfo& security,
             {"accountId", accountId_},
             {"orderType", "ORDER_TYPE_LIMIT"},
             {"orderId", uuidV4()},
-            {"instrumentId", security.uid},
+            {"instrumentId", instrument.uid},
             {"timeInForce", "TIME_IN_FORCE_FILL_OR_KILL"},
             {"priceType", "PRICE_TYPE_CURRENCY"},
             {"confirmMarginTrade", false}
