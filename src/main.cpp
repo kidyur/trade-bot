@@ -5,8 +5,8 @@
 #include <string>
 
 #include "client.hpp"
-#include "best_ask_buy_strategy.hpp"
-#include "tbank_rest_transport.hpp"
+#include "types.hpp"
+#include "tbank_market.hpp"
 
 
 static std::string getEnvOrThrow(const char* name)
@@ -26,34 +26,21 @@ static std::string getEnvOrThrow(const char* name)
 int main()
 {
     try {
-        const std::string token =
+        std::string token =
             getEnvOrThrow("TINVEST_TOKEN");
 
-        const std::string accountId =
+        std::string accountId =
             getEnvOrThrow("TINVEST_ACCOUNT_ID");
 
-
-        auto transport =
-            std::make_unique<TBankRestTransport>(
-                token,
-                accountId,
-                "https://invest-public-api.tbank.ru/rest"
-            );
-
-
-        auto strategy =
-            std::make_unique<BestAskBuyStrategy>();
-
+        const std::shared_ptr<TBankMarket> market_ptr = std::make_shared<TBankMarket>(token); 
 
         Client client(
-            std::move(transport),
-            std::move(strategy)
+            market_ptr,
+            accountId,
+            token
         );
 
-
-        const InstrumentInfo instrument =
-            client.getInstrument("LQDT");
-
+        const InstrumentInfo instrument = market_ptr->getInstrument("LQDT");
 
         std::cout
             << "Instrument: " << instrument.name << '\n'
@@ -68,11 +55,10 @@ int main()
             << "WARNING: sending REAL BUY order for 1 lot of LQDT\n";
 
 
-        const BuyResult result =
-            client.buyLots(
-                "LQDT",
-                1
-            );
+        const BuyResult result = client.buyLots(
+            "LQDT",
+            1
+        );
 
 
         std::cout
