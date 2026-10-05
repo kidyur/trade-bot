@@ -2,15 +2,11 @@
 #define TRADE_BOT_I_MARKET_HPP
 
 
-#include <nlohmann/json.hpp>
-#include <curl/curl.h>
 #include <string>
 #include <vector>
 #include <chrono>
 #include "types.hpp"
 
-
-using json = nlohmann::json;
 
 class Client;
 

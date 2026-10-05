@@ -2,6 +2,7 @@ build/
 
 todo.md
 *.csv
+include/generated/
 
 # Prerequisites
 *.d

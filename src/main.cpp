@@ -51,30 +51,30 @@ int main()
             << '\n';
 
 
-        std::cout
-            << "WARNING: sending REAL BUY order for 1 lot of LQDT\n";
+        // std::cout
+        //     << "WARNING: sending REAL BUY order for 1 lot of LQDT\n";
 
 
-        const BuyResult result = client.buyLots(
-            "LQDT",
-            1
-        );
+        // const BuyResult result = client.buyLots(
+        //     "LQDT",
+        //     1
+        // );
 
 
-        std::cout
-            << "\nOrder sent\n"
-            << "Order ID:       "
-            << result.orderId
-            << '\n'
-            << "Status:         "
-            << result.executionStatus
-            << '\n'
-            << "Lots requested: "
-            << result.lotsRequested
-            << '\n'
-            << "Lots executed:  "
-            << result.lotsExecuted
-            << '\n';
+        // std::cout
+        //     << "\nOrder sent\n"
+        //     << "Order ID:       "
+        //     << result.orderId
+        //     << '\n'
+        //     << "Status:         "
+        //     << result.executionStatus
+        //     << '\n'
+        //     << "Lots requested: "
+        //     << result.lotsRequested
+        //     << '\n'
+        //     << "Lots executed:  "
+        //     << result.lotsExecuted
+        //     << '\n';
 
 
         return 0;

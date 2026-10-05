@@ -2,35 +2,26 @@
 #define TRADE_BOT_TBANK_MARKET_HPP
 
 
-#include <nlohmann/json.hpp>
-#include <curl/curl.h>
 #include <string>
 #include <vector>
 #include <chrono>
+#include <memory>
+#include <grpcpp/grpcpp.h>
 #include "types.hpp"
 #include "imarket.hpp"
 
-using json = nlohmann::json;
+
+// Generated from T-Invest .proto files
+#include "generated/marketdata.grpc.pb.h"
+#include "generated/instruments.grpc.pb.h"
+#include "generated/orders.grpc.pb.h"
 
 
-// RestAPI implementation
 class TBankMarket final : public IMarket {
 public:
     TBankMarket(
         const std::string& readOnlyToken
-    ) : readOnlyToken_(readOnlyToken) {};
-
-
-    ~TBankMarket() {
-        curl_global_cleanup();
-    }
-
-
-    BuyResult buy(
-        const Client& client,
-        const InstrumentInfo& instrument,
-        long long lots,
-        double limitPrice) override;
+    );
 
 
     InstrumentInfo getInstrument(const std::string& ticker) override;
@@ -42,48 +33,53 @@ public:
         std::chrono::system_clock::time_point to,
         CandleInterval interval) override;
 
+protected:
+    BuyResult buy(
+        const Client& client,
+        const InstrumentInfo& instrument,
+        long long lots,
+        double limitPrice) override;
+
 private:
     std::string readOnlyToken_ = "";
-    const std::string baseUrl_ = "https://invest-public-api.tbank.ru/rest";
+    const std::string endpoint = "invest-public-api.tbank.ru:443";
 
 
-    static size_t writeCallback(char* ptr,
-                                size_t size,
-                                size_t nmemb,
-                                void* userdata);
+    std::shared_ptr<grpc::Channel> channel_;
 
+    std::unique_ptr<
+        tinkoff::public_::invest::api::contract::v1::MarketDataService::Stub
+    > marketDataStub_;
 
-    json post(
-        const std::string& path,
-        const std::string& token, 
-        const json& body
-    ) const;
+    std::unique_ptr<
+        tinkoff::public_::invest::api::contract::v1::InstrumentsService::Stub
+    > instrumentsStub_;
 
+    std::unique_ptr<
+        tinkoff::public_::invest::api::contract::v1::OrdersService::Stub
+    > ordersStub_;
 
-    static long long parseInt64(const json& obj,
-                                const std::string& key);
+    static void addAuthorization(
+        grpc::ClientContext& context,
+        const std::string& token
+    );
 
+    static double quotationToDouble(
+        const tinkoff::public_::invest::api::contract::v1::Quotation& quotation
+    );
 
-    static double quotationToDouble(const json& quotation);
-
-
-    static json doubleToQuotation(double value);
-
+    static void doubleToQuotation(
+        double value,
+        tinkoff::public_::invest::api::contract::v1::Quotation* quotation
+    );
 
     static std::string uuidV4();
 
-
     static std::string generateOrderId();
-    
- 
-    std::string candleIntervalToString(CandleInterval interval);
 
-
-    std::string toIso8601(std::chrono::system_clock::time_point time);
-
-
-    std::chrono::system_clock::time_point parseIso8601(
-        const std::string& value
+    static tinkoff::public_::invest::api::contract::v1::CandleInterval
+    toGrpcCandleInterval(
+        CandleInterval interval
     );
 };
 

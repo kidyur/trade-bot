@@ -10,6 +10,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Dependencies
 # -------------------------
 
+find_package(Protobuf REQUIRED)
+find_package(gRPC REQUIRED)
+
 set(CURL_USE_LIBPSL OFF)
 set(CPR_USE_SYSTEM_LIB_PSL ON)
 
@@ -41,8 +44,14 @@ target_include_directories(trade
 )
 
 target_link_libraries(trade
+    PRIVATE
+        gRPC::grpc++
+        protobuf::libprotobuf
+)
+
+target_link_libraries(trade
     PUBLIC
-        cpr::cpr
+        tbank_proto
 )
 
 
@@ -101,3 +110,30 @@ target_link_libraries(candles_export
         trade
 )
 
+set(GENERATED_DIR
+    ${PROJECT_SOURCE_DIR}/include/generated
+)
+
+add_library(tbank_proto
+    ${GENERATED_DIR}/common.pb.cc
+
+    ${GENERATED_DIR}/marketdata.pb.cc
+    ${GENERATED_DIR}/marketdata.grpc.pb.cc
+
+    ${GENERATED_DIR}/instruments.pb.cc
+    ${GENERATED_DIR}/instruments.grpc.pb.cc
+
+    ${GENERATED_DIR}/orders.pb.cc
+    ${GENERATED_DIR}/orders.grpc.pb.cc
+)
+
+target_include_directories(tbank_proto
+    PUBLIC
+        ${GENERATED_DIR}
+)
+
+target_link_libraries(tbank_proto
+    PUBLIC
+        protobuf::libprotobuf
+        gRPC::grpc++
+)
