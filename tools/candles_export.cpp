@@ -7,8 +7,7 @@
 
 #include "client.hpp"
 #include "pandas_bridge.hpp"
-#include "tbank_rest_transport.hpp"
-#include "best_ask_buy_strategy.hpp"
+#include "tbank_market.hpp"
 
 std::chrono::system_clock::duration parseRange(
     const std::string& value
@@ -63,7 +62,7 @@ CandleInterval parseInterval(
 }
 
 
-std::unique_ptr<ITransport> createTransport(
+TBankMarket createMarket(
     const std::string& broker
 )
 {
@@ -77,7 +76,7 @@ std::unique_ptr<ITransport> createTransport(
             );
         }
 
-        return std::make_unique<TBankRestTransport>(
+        return TBankMarket(
             token
         );
     }
@@ -113,16 +112,10 @@ int main(int argc, char** argv)
         const std::string intervalString = argv[3];
         const std::string broker = argv[4];
 
-        auto transport =
-            createTransport(broker);
-
-        Client client(
-            std::move(transport),
-            std::make_unique<BestAskBuyStrategy>()
-        );
+        TBankMarket market = createMarket(broker);
 
         const InstrumentInfo instrument =
-            client.getInstrument(ticker);
+            market.getInstrument(ticker);
 
         const auto to =
             std::chrono::system_clock::now();
@@ -134,7 +127,7 @@ int main(int argc, char** argv)
             parseInterval(intervalString);
 
         const auto candles =
-            client.getCandles(
+            market.getCandles(
                 instrument,
                 from,
                 to,

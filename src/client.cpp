@@ -5,24 +5,6 @@
 #include "client.hpp"
 
 
-Client::Client(
-    std::unique_ptr<ITransport> transport,
-    std::unique_ptr<IBuyStrategy> buyStrategy
-) : transport_(std::move(transport))
-  , buyStrategy_(std::move(buyStrategy))
-{
-    if (!transport_) {
-        throw std::invalid_argument("transport must not be null");
-    } else if (!buyStrategy_) {
-        throw std::invalid_argument("buyStrategy must not be null");
-    }
-}
-
-
-InstrumentInfo Client::getInstrument(const std::string& ticker) {
-    return transport_->getInstrument(ticker);
-}
-
 
 BuyResult Client::buyLots(
     const std::string& ticker,
@@ -36,7 +18,7 @@ BuyResult Client::buyLots(
     }
 
     InstrumentInfo instrument =
-        transport_->getInstrument(ticker);
+        market_->getInstrument(ticker);
 
     if (instrument.bestAsk <= 0.0) {
         throw std::runtime_error(
@@ -49,9 +31,11 @@ BuyResult Client::buyLots(
         .limitPrice = instrument.bestAsk
     };
 
-    return executeBuy(
+    return market_->buy(
+        *this,
         instrument,
-        request
+        request.lots,
+        request.limitPrice
     );
 }
 
@@ -68,7 +52,7 @@ BuyResult Client::buyForBudget(
     }
 
     InstrumentInfo instrument =
-        transport_->getInstrument(ticker);
+        market_->getInstrument(ticker);
 
     if (instrument.bestAsk <= 0.0) {
         throw std::runtime_error(
@@ -101,80 +85,10 @@ BuyResult Client::buyForBudget(
         .limitPrice = instrument.bestAsk
     };
 
-    return executeBuy(
-        instrument,
-        request
-    );
-}
-
-
-BuyResult Client::buyWithStrategy(
-    const std::string& ticker
-)
-{
-    InstrumentInfo instrument =
-        transport_->getInstrument(ticker);
-
-    BuyRequest request =
-        buyStrategy_->makeBuyRequest(instrument);
-
-    if (request.lots <= 0) {
-        throw std::runtime_error(
-            "strategy returned invalid lots count"
-        );
-    }
-
-    if (request.limitPrice <= 0.0) {
-        throw std::runtime_error(
-            "strategy returned invalid limit price"
-        );
-    }
-
-    return executeBuy(
-        instrument,
-        request
-    );
-}
-
-
-void Client::setBuyStrategy(
-    std::unique_ptr<IBuyStrategy> buyStrategy
-)
-{
-    if (!buyStrategy_) {
-        throw std::invalid_argument(
-            "buyStrategy must not be null"
-        );
-    }
-
-    buyStrategy_ = std::move(buyStrategy);
-}
-
-
-BuyResult Client::executeBuy(
-    const InstrumentInfo& instrument,
-    const BuyRequest& request
-)
-{
-    return transport_->buy(
+    return market_->buy(
+        *this,
         instrument,
         request.lots,
         request.limitPrice
-    );
-}
-
-
-std::vector<Candle> Client::getCandles(
-    const InstrumentInfo& instrument,
-    std::chrono::system_clock::time_point from,
-    std::chrono::system_clock::time_point to,
-    CandleInterval interval
-)
-{
-    return transport_->getCandles(
-        instrument,
-        from,
-        to,
-        interval
     );
 }

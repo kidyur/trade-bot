@@ -4,19 +4,22 @@
 #include <string>
 #include <memory>
 #include "types.hpp"
-#include "itransport.hpp"
-#include "ibuy_strategy.hpp"
+#include "imarket.hpp"
 
 
 class Client {
 public:
     explicit Client(
-        std::unique_ptr<ITransport> transport,
-        std::unique_ptr<IBuyStrategy> buyStrategy
-    );
+        const std::shared_ptr<IMarket> market,
+        const std::string& accountId,
+        const std::string& tradingToken
+    ) noexcept
+    : tradingToken_(tradingToken)
+    , accountId_(accountId)
+    , market_(market) {};
 
-
-    InstrumentInfo getInstrument(const std::string& ticker);
+    Client(const Client& cl) = delete;
+    Client& operator=(const Client& cl) = delete;
 
 
     BuyResult buyLots(
@@ -31,32 +34,20 @@ public:
     );
 
 
-    BuyResult buyWithStrategy(
-        const std::string& ticker
-    );
+    const std::string& getTradingToken() const noexcept 
+    { 
+        return tradingToken_;
+    };
 
-
-    BuyResult executeBuy(
-        const InstrumentInfo& instrument,
-        const BuyRequest& request
-    );
-
-
-    void setBuyStrategy(
-        std::unique_ptr<IBuyStrategy> strategy
-    );
-
-    
-    std::vector<Candle> getCandles(
-        const InstrumentInfo& instrument,
-        std::chrono::system_clock::time_point from,
-        std::chrono::system_clock::time_point to,
-        CandleInterval interval
-    );
+    const std::string& getAccountId() const noexcept
+    {
+        return accountId_;
+    }
 
 private:
-    std::unique_ptr<ITransport> transport_;
-    std::unique_ptr<IBuyStrategy> buyStrategy_;
+    std::shared_ptr<IMarket> market_ = nullptr;
+    std::string accountId_ = "";
+    std::string tradingToken_ = "";
 };
 
 

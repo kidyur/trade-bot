@@ -31,8 +31,7 @@ FetchContent_MakeAvailable(cpr)
 
 add_library(trade
     src/client.cpp
-    src/tbank_rest_transport.cpp
-    src/tbank_grpc_transport.cpp
+    src/tbank_market.cpp
     src/pandas_bridge.cpp
 )
 

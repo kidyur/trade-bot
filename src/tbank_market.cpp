@@ -5,36 +5,17 @@
 #include <iomanip>
 #include <sstream>
 #include <stdexcept>
-#include "tbank_rest_transport.hpp"
+#include "tbank_market.hpp"
+#include "client.hpp"
 
 
 using json = nlohmann::json;
 
 
-TBankRestTransport::TBankRestTransport(std::string token,
-                std::string accountId,
-                std::string baseUrl)
-    : token_(std::move(token)),
-        accountId_(std::move(accountId)),
-        baseUrl_(std::move(baseUrl)) {
-    if (token_.empty()) {
-        throw std::invalid_argument("T-Invest token must not be empty");
-    }
-
-    const CURLcode rc = curl_global_init(CURL_GLOBAL_DEFAULT);
-    if (rc != CURLE_OK) {
-        throw std::runtime_error(
-            std::string("curl_global_init failed: ") +
-            curl_easy_strerror(rc));
-    }
-}
-
-
-InstrumentInfo TBankRestTransport::getInstrument(const std::string& ticker) {
-    // 1. Search by ticker/name.
+InstrumentInfo TBankMarket::getInstrument(const std::string& ticker) {
     const json found = post(
-        "/tinkoff.public.invest.api.contract.v1.InstrumentsService/"
-        "FindInstrument",
+        "/tinkoff.public.invest.api.contract.v1.InstrumentsService/FindInstrument",
+        readOnlyToken_,
         {
             {"query", ticker},
             {"instrumentKind", "INSTRUMENT_TYPE_UNSPECIFIED"},
@@ -69,8 +50,8 @@ InstrumentInfo TBankRestTransport::getInstrument(const std::string& ticker) {
     // 2. Request full instrument data. This gives us lot size, currency,
     //    class code, etc.
     const json details = post(
-        "/tinkoff.public.invest.api.contract.v1.InstrumentsService/"
-        "GetInstrumentBy",
+        "/tinkoff.public.invest.api.contract.v1.InstrumentsService/GetInstrumentBy",
+        readOnlyToken_,
         {
             {"idType", "INSTRUMENT_ID_TYPE_UID"},
             {"id", uid}
@@ -94,8 +75,8 @@ InstrumentInfo TBankRestTransport::getInstrument(const std::string& ticker) {
 
     // 3. Read current order book.
     const json book = post(
-        "/tinkoff.public.invest.api.contract.v1.MarketDataService/"
-        "GetOrderBook",
+        "/tinkoff.public.invest.api.contract.v1.MarketDataService/GetOrderBook",
+        readOnlyToken_,
         {
             {"depth", 1},
             {"instrumentId", result.uid}
@@ -120,7 +101,8 @@ InstrumentInfo TBankRestTransport::getInstrument(const std::string& ticker) {
     return result;
 }
 
-BuyResult TBankRestTransport::buy(
+BuyResult TBankMarket::buy(
+    const Client& client,
     const InstrumentInfo& instrument,
     long long lots,
     double limitPrice
@@ -162,7 +144,7 @@ BuyResult TBankRestTransport::buy(
         },
         {
             "accountId",
-            accountId_
+            client.getAccountId()
         },
         {
             "orderType",
@@ -191,8 +173,8 @@ BuyResult TBankRestTransport::buy(
     };
 
     const nlohmann::json response = post(
-        "/tinkoff.public.invest.api.contract.v1."
-        "OrdersService/PostOrder",
+        "/tinkoff.public.invest.api.contract.v1.OrdersService/PostOrder",
+        client.getTradingToken(),
         request
     );
 
@@ -223,7 +205,7 @@ BuyResult TBankRestTransport::buy(
 }
 
 
-size_t TBankRestTransport::writeCallback(char* ptr,
+size_t TBankMarket::writeCallback(char* ptr,
                             size_t size,
                             size_t nmemb,
                             void* userdata) {
@@ -233,7 +215,11 @@ size_t TBankRestTransport::writeCallback(char* ptr,
     return bytes;
 }
 
-json TBankRestTransport::post(const std::string& path, const json& body) const {
+json TBankMarket::post(
+    const std::string& path, 
+    const std::string& token,
+    const json& body
+) const {
     CURL* curl = curl_easy_init();
     if (!curl) {
         throw std::runtime_error("curl_easy_init failed");
@@ -250,7 +236,7 @@ json TBankRestTransport::post(const std::string& path, const json& body) const {
         headers, "Accept: application/json");
 
     const std::string auth =
-        "Authorization: Bearer " + token_;
+        "Authorization: Bearer " + token;
     headers = curl_slist_append(headers, auth.c_str());
 
     // Optional client tag. It is useful when inspecting API traffic.
@@ -312,7 +298,7 @@ json TBankRestTransport::post(const std::string& path, const json& body) const {
     return parsed;
 }
 
-long long TBankRestTransport::parseInt64(const json& obj,
+long long TBankMarket::parseInt64(const json& obj,
                             const std::string& key) {
     if (!obj.contains(key)) {
         return 0;
@@ -328,7 +314,7 @@ long long TBankRestTransport::parseInt64(const json& obj,
     return 0;
 }
 
-double TBankRestTransport::quotationToDouble(const json& quotation) {
+double TBankMarket::quotationToDouble(const json& quotation) {
     const long long units =
         parseInt64(quotation, "units");
 
@@ -347,7 +333,7 @@ double TBankRestTransport::quotationToDouble(const json& quotation) {
             static_cast<double>(nano) / 1'000'000'000.0;
 }
 
-json TBankRestTransport::doubleToQuotation(double value) {
+json TBankMarket::doubleToQuotation(double value) {
     const double integerPart = std::trunc(value);
     long long units =
         static_cast<long long>(integerPart);
@@ -371,7 +357,7 @@ json TBankRestTransport::doubleToQuotation(double value) {
     };
 }
 
-std::string TBankRestTransport::uuidV4() {
+std::string TBankMarket::uuidV4() {
     std::random_device rd;
     std::mt19937_64 gen(rd());
     std::uniform_int_distribution<unsigned int> byte(0, 255);
@@ -404,7 +390,7 @@ std::string TBankRestTransport::uuidV4() {
 }
 
 
-std::vector<Candle> TBankRestTransport::getCandles(
+std::vector<Candle> TBankMarket::getCandles(
     const InstrumentInfo& instrument,
     std::chrono::system_clock::time_point from,
     std::chrono::system_clock::time_point to,
@@ -431,8 +417,8 @@ std::vector<Candle> TBankRestTransport::getCandles(
     };
 
     const nlohmann::json response = post(
-        "/tinkoff.public.invest.api.contract.v1."
-        "MarketDataService/GetCandles",
+        "/tinkoff.public.invest.api.contract.v1.MarketDataService/GetCandles",
+        readOnlyToken_,
         request
     );
 
@@ -485,7 +471,7 @@ std::vector<Candle> TBankRestTransport::getCandles(
     return candles;
 }
 
-std::string TBankRestTransport::candleIntervalToString(
+std::string TBankMarket::candleIntervalToString(
     CandleInterval interval
 )
 {
@@ -511,7 +497,7 @@ std::string TBankRestTransport::candleIntervalToString(
     );
 }
 
-std::string TBankRestTransport::toIso8601(
+std::string TBankMarket::toIso8601(
     std::chrono::system_clock::time_point time
 )
 {
@@ -537,7 +523,7 @@ std::string TBankRestTransport::toIso8601(
 }
 
 std::chrono::system_clock::time_point
-TBankRestTransport::parseIso8601(
+TBankMarket::parseIso8601(
     const std::string& value
 )
 {
@@ -566,7 +552,7 @@ TBankRestTransport::parseIso8601(
 
 
 std::string
-TBankRestTransport::generateOrderId()
+TBankMarket::generateOrderId()
 {
     static std::random_device rd;
     static std::mt19937_64 gen(rd());
