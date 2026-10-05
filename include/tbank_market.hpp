@@ -12,9 +12,9 @@
 
 
 // Generated from T-Invest .proto files
-#include "generated/marketdata.grpc.pb.h"
-#include "generated/instruments.grpc.pb.h"
-#include "generated/orders.grpc.pb.h"
+#include "marketdata.grpc.pb.h"
+#include "instruments.grpc.pb.h"
+#include "orders.grpc.pb.h"
 
 
 class TBankMarket final : public IMarket {

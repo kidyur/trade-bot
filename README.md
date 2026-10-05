@@ -8,6 +8,16 @@ Buy, sell, repeat.
 
 
 **Installation**:
+
+```
+protoc \
+    -I proto \
+    --cpp_out=generated \
+    --grpc_out=generated \
+    --plugin=protoc-gen-grpc=$(which grpc_cpp_plugin) \
+    proto/*
+```
+
 1) `cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release`
 2) `cmake -S . -B build/debug -DCMAKE_BUILD_TYPE=Debug`
 3) `cmake --build build/$your_build_type # your_build_type is 'debug' or 'release'`

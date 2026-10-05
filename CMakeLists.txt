@@ -114,17 +114,74 @@ set(GENERATED_DIR
     ${PROJECT_SOURCE_DIR}/include/generated
 )
 
+
+# -------------------------
+# Proto
+# -------------------------
+
+find_package(Protobuf REQUIRED)
+find_package(gRPC REQUIRED)
+
+set(PROTO_DIR ${PROJECT_SOURCE_DIR}/proto)
+set(GENERATED_DIR ${CMAKE_BINARY_DIR}/generated)
+
+file(MAKE_DIRECTORY ${GENERATED_DIR})
+
+set(PROTO_FILES
+    common.proto
+    instruments.proto
+    marketdata.proto
+    orders.proto
+)
+
+set(PROTO_SRCS)
+set(GRPC_SRCS)
+
+foreach(PROTO_FILE ${PROTO_FILES})
+    get_filename_component(PROTO_NAME ${PROTO_FILE} NAME_WE)
+
+    set(PROTO_SRC ${GENERATED_DIR}/${PROTO_NAME}.pb.cc)
+    set(PROTO_HDR ${GENERATED_DIR}/${PROTO_NAME}.pb.h)
+
+    set(GRPC_SRC ${GENERATED_DIR}/${PROTO_NAME}.grpc.pb.cc)
+    set(GRPC_HDR ${GENERATED_DIR}/${PROTO_NAME}.grpc.pb.h)
+
+    add_custom_command(
+        OUTPUT
+            ${PROTO_SRC}
+            ${PROTO_HDR}
+            ${GRPC_SRC}
+            ${GRPC_HDR}
+
+        COMMAND protobuf::protoc
+        ARGS
+            --proto_path=${PROTO_DIR}
+            --cpp_out=${GENERATED_DIR}
+            --grpc_out=${GENERATED_DIR}
+            --plugin=protoc-gen-grpc=$<TARGET_FILE:gRPC::grpc_cpp_plugin>
+            ${PROTO_DIR}/${PROTO_FILE}
+
+        COMMAND sed -i
+            -e "s/namespace public {/namespace public_ {/g"
+            -e "s/::public::/::public_::/g"
+            ${PROTO_SRC}
+            ${PROTO_HDR}
+            ${GRPC_SRC}
+            ${GRPC_HDR}
+
+        DEPENDS
+            ${PROTO_DIR}/${PROTO_FILE}
+
+        VERBATIM
+    )
+
+    list(APPEND PROTO_SRCS ${PROTO_SRC})
+    list(APPEND GRPC_SRCS ${GRPC_SRC})
+endforeach()
+
 add_library(tbank_proto
-    ${GENERATED_DIR}/common.pb.cc
-
-    ${GENERATED_DIR}/marketdata.pb.cc
-    ${GENERATED_DIR}/marketdata.grpc.pb.cc
-
-    ${GENERATED_DIR}/instruments.pb.cc
-    ${GENERATED_DIR}/instruments.grpc.pb.cc
-
-    ${GENERATED_DIR}/orders.pb.cc
-    ${GENERATED_DIR}/orders.grpc.pb.cc
+    ${PROTO_SRCS}
+    ${GRPC_SRCS}
 )
 
 target_include_directories(tbank_proto
