@@ -5,7 +5,23 @@
 #include <string>
 #include <chrono>
 
+#include <string>
+#include <unordered_map>
 
+struct AccountPosition {
+    long long lots = 0;
+    long long quantity = 0;
+
+    double currentPrice = 0.0;
+    double value = 0.0;
+};
+
+struct AccountInfo {
+    double portfolioValue = 0.0;
+    double cash = 0.0;
+
+    std::unordered_map<std::string, AccountPosition> positions;
+};
 
 struct BuyRequest {
     long long lots;
@@ -26,7 +42,7 @@ struct InstrumentInfo {
     double bestAsk = 0.0;
 };
 
-struct BuyResult {
+struct OrderResult {
     std::string orderId;
     std::string executionStatus;
     long long lotsRequested = 0;

@@ -26,11 +26,23 @@ public:
 protected:
     friend class Client;
 
-    virtual BuyResult buy(
+    virtual OrderResult buy(
         const Client& client,
         const InstrumentInfo& instrument,
         long long lots,
-        double limitPrice) = 0;
+        double limitPrice
+    ) = 0;
+
+    virtual OrderResult sell(
+        const Client& client,
+        const InstrumentInfo& instrument,
+        long long lots,
+        double limitPrice
+    ) = 0;
+
+    virtual AccountInfo getAccountInfo(
+        const Client& client
+    ) = 0;
 };
 
 

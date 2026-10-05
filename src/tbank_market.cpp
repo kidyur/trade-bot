@@ -71,8 +71,7 @@ std::chrono::system_clock::time_point fromProtoTimestamp(
 
 TBankMarket::TBankMarket(
     const std::string& readOnlyToken
-)
-    : readOnlyToken_(readOnlyToken)
+) : readOnlyToken_(readOnlyToken)
 {
     if (readOnlyToken_.empty()) {
         throw std::invalid_argument(
@@ -93,14 +92,15 @@ TBankMarket::TBankMarket(
         grpc::SslCredentials(sslOptions)
     );
 
-    marketDataStub_ =
-        ti::MarketDataService::NewStub(channel_);
+    marketDataStub_ = ti::MarketDataService::NewStub(channel_);
 
-    instrumentsStub_ =
-        ti::InstrumentsService::NewStub(channel_);
+    instrumentsStub_ = ti::InstrumentsService::NewStub(channel_);
 
-    ordersStub_ =
-        ti::OrdersService::NewStub(channel_);
+    ordersStub_ = ti::OrdersService::NewStub(channel_);
+
+    operationsStub_ = ti::OperationsService::NewStub(
+        channel_
+    );
 }
 
 
@@ -406,7 +406,7 @@ std::vector<Candle> TBankMarket::getCandles(
 }
 
 
-BuyResult TBankMarket::buy(
+OrderResult TBankMarket::buy(
     const Client& client,
     const InstrumentInfo& instrument,
     long long lots,
@@ -498,7 +498,7 @@ BuyResult TBankMarket::buy(
         "PostOrder"
     );
 
-    BuyResult result;
+    OrderResult result;
 
     result.orderId =
         response.order_id();
@@ -618,4 +618,299 @@ std::string TBankMarket::uuidV4()
     write(high);
 
     return result;
+}
+
+OrderResult TBankMarket::sell(
+    const Client& client,
+    const InstrumentInfo& instrument,
+    long long lots,
+    double limitPrice
+)
+{
+    // validation ...
+
+    grpc::ClientContext context;
+    addAuthorization(context, client.getTradingToken());
+
+    ti::PostOrderRequest request;
+    ti::PostOrderResponse response;
+
+    request.set_instrument_id(instrument.uid);
+    request.set_quantity(lots);
+
+    request.set_direction(
+        ti::ORDER_DIRECTION_SELL
+    );
+
+    request.set_account_id(
+        client.getAccountId()
+    );
+
+    request.set_order_type(
+        ti::ORDER_TYPE_LIMIT
+    );
+
+    request.set_order_id(
+        generateOrderId()
+    );
+
+    doubleToQuotation(
+        limitPrice,
+        request.mutable_price()
+    );
+
+    grpc::Status status =
+        ordersStub_->PostOrder(
+            &context,
+            request,
+            &response
+        );
+
+    checkStatus(
+        status,
+        "PostOrder SELL"
+    );
+
+    OrderResult result;
+
+    result.orderId =
+        response.order_id();
+
+    result.executionStatus =
+        ti::OrderExecutionReportStatus_Name(
+            response.execution_report_status()
+        );
+
+    result.lotsRequested =
+        response.lots_requested();
+
+    result.lotsExecuted =
+        response.lots_executed();
+
+    return result;
+}
+
+AccountInfo TBankMarket::getAccountInfo(
+    const Client& client
+)
+{
+    if (client.getAccountId().empty()) {
+        throw std::runtime_error(
+            "account id is empty"
+        );
+    }
+
+    if (client.getTradingToken().empty()) {
+        throw std::runtime_error(
+            "client token is empty"
+        );
+    }
+
+    AccountInfo result;
+
+    /*
+     * --------------------------------------------------------
+     * 1. GetPortfolio
+     * --------------------------------------------------------
+     */
+
+    grpc::ClientContext portfolioContext;
+
+    addAuthorization(
+        portfolioContext,
+        client.getTradingToken()
+    );
+
+    ti::PortfolioRequest portfolioRequest;
+    ti::PortfolioResponse portfolioResponse;
+
+    portfolioRequest.set_account_id(
+        client.getAccountId()
+    );
+
+    // Будем получать стоимость портфеля в рублях.
+    portfolioRequest.set_currency(
+        ti::PortfolioRequest::RUB
+    );
+
+    grpc::Status status =
+        operationsStub_->GetPortfolio(
+            &portfolioContext,
+            portfolioRequest,
+            &portfolioResponse
+        );
+
+    checkStatus(
+        status,
+        "GetPortfolio"
+    );
+
+    /*
+     * total_amount_portfolio уже содержит
+     * агрегированную стоимость портфеля.
+     */
+    result.portfolioValue =
+        moneyValueToDouble(
+            portfolioResponse.total_amount_portfolio()
+        );
+
+    /*
+     * --------------------------------------------------------
+     * 2. Portfolio positions
+     * --------------------------------------------------------
+     */
+
+    for (const auto& position : portfolioResponse.positions())
+    {
+        if (position.instrument_uid().empty()) {
+            continue;
+        }
+
+        const double quantity =
+            quotationToDouble(
+                position.quantity()
+            );
+
+        /*
+         * Нам нужно количество лотов.
+         *
+         * quantity в PortfolioPosition — количество
+         * инструментов в штуках.
+         *
+         * Для вычисления количества лотов нужно узнать
+         * lot size инструмента.
+         */
+
+        grpc::ClientContext instrumentContext;
+
+        addAuthorization(
+            instrumentContext,
+            readOnlyToken_
+        );
+
+        ti::InstrumentRequest instrumentRequest;
+        ti::InstrumentResponse instrumentResponse;
+
+        instrumentRequest.set_id_type(
+            ti::INSTRUMENT_ID_TYPE_UID
+        );
+
+        instrumentRequest.set_id(
+            position.instrument_uid()
+        );
+
+        status =
+            instrumentsStub_->GetInstrumentBy(
+                &instrumentContext,
+                instrumentRequest,
+                &instrumentResponse
+            );
+
+        checkStatus(
+            status,
+            "GetInstrumentBy"
+        );
+
+        const auto& instrument =
+            instrumentResponse.instrument();
+        
+        const std::string& ticker = instrument.ticker();
+
+        const long long lotSize =
+            instrument.lot();
+
+        if (lotSize <= 0) {
+            throw std::runtime_error(
+                "invalid lot size for instrument: " +
+                ticker
+            );
+        }
+
+        AccountPosition accountPosition;
+
+        accountPosition.quantity =
+            static_cast<long long>(
+                std::llround(quantity)
+            );
+
+        accountPosition.lots =
+            accountPosition.quantity / lotSize;
+
+        accountPosition.currentPrice =
+            moneyValueToDouble(
+                position.current_price()
+            );
+
+        accountPosition.value =
+            quantity *
+            accountPosition.currentPrice;
+
+        result.positions.emplace(
+            ticker,
+            std::move(accountPosition)
+        );
+    }
+
+    /*
+     * --------------------------------------------------------
+     * 3. GetPositions
+     * --------------------------------------------------------
+     */
+
+    grpc::ClientContext positionsContext;
+
+    addAuthorization(
+        positionsContext,
+        client.getTradingToken()
+    );
+
+    ti::PositionsRequest positionsRequest;
+    ti::PositionsResponse positionsResponse;
+
+    positionsRequest.set_account_id(
+        client.getAccountId()
+    );
+
+    status =
+        operationsStub_->GetPositions(
+            &positionsContext,
+            positionsRequest,
+            &positionsResponse
+        );
+
+    checkStatus(
+        status,
+        "GetPositions"
+    );
+
+    /*
+     * cash здесь считаем как свободные RUB.
+     *
+     * GetPositions возвращает массив валютных остатков,
+     * поэтому выбираем RUB.
+     */
+    for (const auto& money :
+         positionsResponse.money())
+    {
+        if (money.currency() == "rub") {
+            result.cash +=
+                moneyValueToDouble(money);
+        }
+    }
+
+    return result;
+}
+
+double TBankMarket::moneyValueToDouble(
+    const ti::MoneyValue& value
+)
+{
+    constexpr double nano = 1e-9;
+
+    return static_cast<double>(
+               value.units()
+           ) +
+           static_cast<double>(
+               value.nano()
+           ) * nano;
 }

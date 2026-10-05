@@ -19,20 +19,20 @@ public:
     , market_(market) {};
 
     Client(const Client& cl) = delete;
+
     Client& operator=(const Client& cl) = delete;
 
+    OrderResult buyLots(const std::string& ticker, long long lots) const;
 
-    BuyResult buyLots(
-        const std::string& ticker,
-        long long lots
-    );
+    OrderResult buyForBudget(const std::string& ticker, double maxBudget) const;
 
+    OrderResult sellLots(const std::string& ticker, long long lots) const;
 
-    BuyResult buyForBudget(
-        const std::string& ticker,
-        double maxBudget
-    );
+    OrderResult sellForBudget(const std::string& ticker, double maxBudget) const;
 
+    AccountInfo info() const;
+
+    long long info(const std::string& ticker) const;
 
     const std::string& getTradingToken() const noexcept 
     { 

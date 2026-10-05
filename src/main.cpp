@@ -55,7 +55,7 @@ int main()
         //     << "WARNING: sending REAL BUY order for 1 lot of LQDT\n";
 
 
-        // const BuyResult result = client.buyLots(
+        // const OrderResult result = client.buyLots(
         //     "LQDT",
         //     1
         // );

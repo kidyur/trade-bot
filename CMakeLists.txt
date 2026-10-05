@@ -132,6 +132,7 @@ set(PROTO_FILES
     instruments.proto
     marketdata.proto
     orders.proto
+    operations.proto
 )
 
 set(PROTO_SRCS)

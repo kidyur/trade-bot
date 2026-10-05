@@ -15,6 +15,7 @@
 #include "marketdata.grpc.pb.h"
 #include "instruments.grpc.pb.h"
 #include "orders.grpc.pb.h"
+#include "operations.grpc.pb.h"
 
 
 class TBankMarket final : public IMarket {
@@ -34,16 +35,29 @@ public:
         CandleInterval interval) override;
 
 protected:
-    BuyResult buy(
+    OrderResult buy(
         const Client& client,
         const InstrumentInfo& instrument,
         long long lots,
         double limitPrice) override;
 
+
+    OrderResult sell(
+        const Client& client,
+        const InstrumentInfo& instrument,
+        long long lots,
+        double limitPrice) override;
+
+    AccountInfo getAccountInfo(
+        const Client& client
+    ) override;
+
 private:
     std::string readOnlyToken_ = "";
     const std::string endpoint = "invest-public-api.tbank.ru:443";
-
+    std::unique_ptr<
+        tinkoff::public_::invest::api::contract::v1::OperationsService::Stub
+    > operationsStub_;
 
     std::shared_ptr<grpc::Channel> channel_;
 
@@ -62,6 +76,10 @@ private:
     static void addAuthorization(
         grpc::ClientContext& context,
         const std::string& token
+    );
+
+    static double moneyValueToDouble(
+        const tinkoff::public_::invest::api::contract::v1::MoneyValue& value
     );
 
     static double quotationToDouble(
