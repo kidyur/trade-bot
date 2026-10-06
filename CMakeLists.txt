@@ -17,6 +17,20 @@ find_package(gRPC CONFIG REQUIRED)
 find_program(SED_EXECUTABLE sed REQUIRED)
 
 
+option(
+    NATIVE_OPTIMIZATION
+    "Optimize Release build for current CPU"
+    OFF
+)
+
+if (NATIVE_OPTIMIZATION)
+    add_compile_options(
+        $<$<CONFIG:Release>:-march=native>
+        $<$<CONFIG:Release>:-mtune=native>
+        $<$<CONFIG:Release>:-flto>
+    )
+endif()
+
 add_subdirectory(proto)
 
 
@@ -59,6 +73,10 @@ target_compile_options(main
         -Wall
         -Wextra
         -Wpedantic
+        -O3
+        -flto
+        -march=native
+        -mtune=native
 )
 
 
