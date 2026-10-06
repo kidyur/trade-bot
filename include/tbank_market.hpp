@@ -24,10 +24,11 @@ public:
         const std::string& readOnlyToken
     );
 
-    void debugLqdt();
-
 
     InstrumentInfo getInstrument(const std::string& ticker) override;
+
+
+    InstrumentInfo getInstrument(const std::string& ticker, const std::string& classCode) override;
 
 
     std::vector<Candle> getCandles(

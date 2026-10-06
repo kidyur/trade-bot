@@ -57,9 +57,8 @@ int main()
             std::cout
             << "WARNING: sending REAL BUY order for 1 lot of LQDT\n";
             
-        market_ptr->debugLqdt();
 
-        const OrderResult result = client.buyLots(
+        const OrderResult result = client.sellLots(
             "LQDT",
             1
         );

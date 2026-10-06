@@ -17,6 +17,12 @@ public:
     virtual InstrumentInfo getInstrument(const std::string& ticker) = 0;
 
 
+    virtual InstrumentInfo getInstrument(
+        const std::string& ticker,
+        const std::string& classCode
+    ) = 0;
+
+    
     virtual std::vector<Candle> getCandles(
         const InstrumentInfo& instrument,
         std::chrono::system_clock::time_point from,

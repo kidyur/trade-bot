@@ -166,16 +166,116 @@ InstrumentInfo TBankMarket::getInstrument(
     }
 
     grpc::ClientContext findContext;
-
-    addAuthorization(
-        findContext,
-        readOnlyToken_
-    );
+    addAuthorization(findContext, readOnlyToken_);
 
     ti::FindInstrumentRequest findRequest;
     ti::FindInstrumentResponse findResponse;
 
     findRequest.set_query(ticker);
+
+    /*
+     * Критически важно:
+     * T-Invest сразу отфильтрует инструменты,
+     * которыми нельзя торговать через API.
+     */
+    findRequest.set_api_trade_available_flag(true);
+
+    grpc::Status status =
+        instrumentsStub_->FindInstrument(
+            &findContext,
+            findRequest,
+            &findResponse
+        );
+
+    checkStatus(
+        status,
+        "FindInstrument"
+    );
+
+    std::vector<const ti::InstrumentShort*> candidates;
+
+    for (const auto& candidate :
+         findResponse.instruments())
+    {
+        /*
+         * FindInstrument ищет по вхождению строки,
+         * поэтому нам всё равно нужно проверить
+         * точное совпадение ticker.
+         */
+        if (candidate.ticker() == ticker &&
+            candidate.api_trade_available_flag())
+        {
+            candidates.push_back(
+                &candidate
+            );
+        }
+    }
+
+    if (candidates.empty()) {
+        throw std::runtime_error(
+            "No API-tradable instrument found for ticker: " +
+            ticker
+        );
+    }
+
+    if (candidates.size() > 1) {
+        std::string message =
+            "Ticker is ambiguous: " +
+            ticker +
+            ". Available class codes:";
+
+        for (const auto* candidate : candidates) {
+            message +=
+                " " +
+                candidate->class_code();
+        }
+
+        throw std::runtime_error(
+            message
+        );
+    }
+
+    const auto& selected =
+        *candidates.front();
+
+    return getInstrument(
+        selected.ticker(),
+        selected.class_code()
+    );
+}
+
+
+InstrumentInfo TBankMarket::getInstrument(
+    const std::string& ticker,
+    const std::string& classCode
+)
+{
+    if (ticker.empty()) {
+        throw std::invalid_argument(
+            "ticker must not be empty"
+        );
+    }
+
+    if (classCode.empty()) {
+        throw std::invalid_argument(
+            "classCode must not be empty"
+        );
+    }
+
+    /*
+     * --------------------------------------------------------
+     * 1. Find exact API-tradable instrument
+     * --------------------------------------------------------
+     */
+
+    grpc::ClientContext findContext;
+    addAuthorization(findContext, readOnlyToken_);
+
+    ti::FindInstrumentRequest findRequest;
+    ti::FindInstrumentResponse findResponse;
+
+    findRequest.set_query(ticker);
+    findRequest.set_api_trade_available_flag(true);
 
     grpc::Status status =
         instrumentsStub_->FindInstrument(
@@ -194,74 +294,33 @@ InstrumentInfo TBankMarket::getInstrument(
     for (const auto& candidate :
          findResponse.instruments())
     {
-        if (candidate.ticker() != ticker) {
-            continue;
-        }
-
-        std::cout
-            << "candidate:"
-            << " ticker=" << candidate.ticker()
-            << " class=" << candidate.class_code()
-            << " uid=" << candidate.uid()
-            << " apiTrade="
-            << std::boolalpha
-            << candidate.api_trade_available_flag()
-            << '\n';
-
-        /*
-         * Temporary LQDT rule.
-         *
-         * From the current T-Invest response,
-         * SPBRU is the API-tradable LQDT.
-         */
         if (
-            ticker == "LQDT" &&
-            candidate.class_code() == "SPBRU" &&
+            candidate.ticker() == ticker &&
+            candidate.class_code() == classCode &&
             candidate.api_trade_available_flag()
         ) {
             found = &candidate;
             break;
-        }
-
-        /*
-         * Temporary generic fallback for other tickers:
-         * choose an API-tradable exact ticker.
-         */
-        if (
-            ticker != "LQDT" &&
-            candidate.api_trade_available_flag() &&
-            found == nullptr
-        ) {
-            found = &candidate;
         }
     }
 
     if (found == nullptr) {
         throw std::runtime_error(
             "API-tradable instrument not found: " +
-            ticker
+            ticker +
+            "_" +
+            classCode
         );
     }
 
-    std::cout
-        << "Selected:"
-        << "\n  ticker: "
-        << found->ticker()
-        << "\n  class:  "
-        << found->class_code()
-        << "\n  uid:    "
-        << found->uid()
-        << '\n';
-
     /*
-     * Get full instrument information.
+     * --------------------------------------------------------
+     * 2. Get full information by UID
+     * --------------------------------------------------------
      */
-    grpc::ClientContext infoContext;
 
-    addAuthorization(
-        infoContext,
-        readOnlyToken_
-    );
+    grpc::ClientContext infoContext;
+    addAuthorization(infoContext, readOnlyToken_);
 
     ti::InstrumentRequest infoRequest;
     ti::InstrumentResponse infoResponse;
@@ -290,10 +349,12 @@ InstrumentInfo TBankMarket::getInstrument(
         infoResponse.instrument();
 
     /*
-     * Get order book for THE SAME selected UID.
+     * --------------------------------------------------------
+     * 3. Get order book for this exact UID
+     * --------------------------------------------------------
      */
-    grpc::ClientContext orderBookContext;
 
+    grpc::ClientContext orderBookContext;
     addAuthorization(
         orderBookContext,
         readOnlyToken_
@@ -337,10 +398,19 @@ InstrumentInfo TBankMarket::getInstrument(
             );
     }
 
+    /*
+     * --------------------------------------------------------
+     * 4. Build our internal representation
+     * --------------------------------------------------------
+     */
+
     InstrumentInfo result;
 
     result.ticker =
         grpcInstrument.ticker();
+
+    result.classCode =
+        grpcInstrument.class_code();
 
     result.name =
         grpcInstrument.name();
@@ -359,6 +429,8 @@ InstrumentInfo TBankMarket::getInstrument(
 
     return result;
 }
+
+
 std::vector<Candle> TBankMarket::getCandles(
     const InstrumentInfo& instrument,
     std::chrono::system_clock::time_point from,
@@ -816,59 +888,6 @@ OrderResult TBankMarket::sell(
     return result;
 }
 
-void TBankMarket::debugLqdt()
-{
-    grpc::ClientContext context;
-    addAuthorization(
-        context,
-        readOnlyToken_
-    );
-
-    ti::FindInstrumentRequest request;
-    ti::FindInstrumentResponse response;
-
-    request.set_query("LQDT");
-
-    grpc::Status status =
-        instrumentsStub_->FindInstrument(
-            &context,
-            request,
-            &response
-        );
-
-    checkStatus(
-        status,
-        "FindInstrument LQDT"
-    );
-
-    std::cout
-        << "Found LQDT candidates: "
-        << response.instruments_size()
-        << '\n';
-
-    for (const auto& instrument :
-         response.instruments())
-    {
-        if (instrument.ticker() != "LQDT") {
-            continue;
-        }
-
-        std::cout
-            << "\nLQDT candidate"
-            << "\n  ticker:    "
-            << instrument.ticker()
-            << "\n  classCode: "
-            << instrument.class_code()
-            << "\n  UID:       "
-            << instrument.uid()
-            << "\n  FIGI:      "
-            << instrument.figi()
-            << "\n  apiTrade:  "
-            << std::boolalpha
-            << instrument.api_trade_available_flag()
-            << '\n';
-    }
-}
 
 AccountInfo TBankMarket::getAccountInfo(
     const Client& client
