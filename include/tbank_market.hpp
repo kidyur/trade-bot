@@ -24,6 +24,8 @@ public:
         const std::string& readOnlyToken
     );
 
+    void debugLqdt();
+
 
     InstrumentInfo getInstrument(const std::string& ticker) override;
 

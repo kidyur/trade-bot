@@ -9,6 +9,8 @@
 #include "tbank_market.hpp"
 
 
+
+
 static std::string getEnvOrThrow(const char* name)
 {
     const char* value = std::getenv(name);
@@ -34,16 +36,17 @@ int main()
 
         const std::shared_ptr<TBankMarket> market_ptr = std::make_shared<TBankMarket>(token); 
 
+        
         Client client(
             market_ptr,
             accountId,
             token
         );
-
+        
         const InstrumentInfo instrument = market_ptr->getInstrument("LQDT");
-
+        
         std::cout
-            << "Instrument: " << instrument.name << '\n'
+        << "Instrument: " << instrument.name << '\n'
             << "Ticker:     " << instrument.ticker << '\n'
             << "UID:        " << instrument.uid << '\n'
             << "Lot size:   " << instrument.lot << '\n'
@@ -51,30 +54,31 @@ int main()
             << '\n';
 
 
-        // std::cout
-        //     << "WARNING: sending REAL BUY order for 1 lot of LQDT\n";
+            std::cout
+            << "WARNING: sending REAL BUY order for 1 lot of LQDT\n";
+            
+        market_ptr->debugLqdt();
+
+        const OrderResult result = client.buyLots(
+            "LQDT",
+            1
+        );
 
 
-        // const OrderResult result = client.buyLots(
-        //     "LQDT",
-        //     1
-        // );
-
-
-        // std::cout
-        //     << "\nOrder sent\n"
-        //     << "Order ID:       "
-        //     << result.orderId
-        //     << '\n'
-        //     << "Status:         "
-        //     << result.executionStatus
-        //     << '\n'
-        //     << "Lots requested: "
-        //     << result.lotsRequested
-        //     << '\n'
-        //     << "Lots executed:  "
-        //     << result.lotsExecuted
-        //     << '\n';
+        std::cout
+            << "\nOrder sent\n"
+            << "Order ID:       "
+            << result.orderId
+            << '\n'
+            << "Status:         "
+            << result.executionStatus
+            << '\n'
+            << "Lots requested: "
+            << result.lotsRequested
+            << '\n'
+            << "Lots executed:  "
+            << result.lotsExecuted
+            << '\n';
 
 
         return 0;

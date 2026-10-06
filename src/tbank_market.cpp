@@ -165,12 +165,8 @@ InstrumentInfo TBankMarket::getInstrument(
         );
     }
 
-    /*
-     * Step 1:
-     * Find ticker and obtain UID.
-     */
-
     grpc::ClientContext findContext;
+
     addAuthorization(
         findContext,
         readOnlyToken_
@@ -195,30 +191,73 @@ InstrumentInfo TBankMarket::getInstrument(
 
     const ti::InstrumentShort* found = nullptr;
 
-    for (const auto& instrument :
+    for (const auto& candidate :
          findResponse.instruments())
     {
-        if (instrument.ticker() == ticker) {
-            found = &instrument;
+        if (candidate.ticker() != ticker) {
+            continue;
+        }
+
+        std::cout
+            << "candidate:"
+            << " ticker=" << candidate.ticker()
+            << " class=" << candidate.class_code()
+            << " uid=" << candidate.uid()
+            << " apiTrade="
+            << std::boolalpha
+            << candidate.api_trade_available_flag()
+            << '\n';
+
+        /*
+         * Temporary LQDT rule.
+         *
+         * From the current T-Invest response,
+         * SPBRU is the API-tradable LQDT.
+         */
+        if (
+            ticker == "LQDT" &&
+            candidate.class_code() == "SPBRU" &&
+            candidate.api_trade_available_flag()
+        ) {
+            found = &candidate;
             break;
+        }
+
+        /*
+         * Temporary generic fallback for other tickers:
+         * choose an API-tradable exact ticker.
+         */
+        if (
+            ticker != "LQDT" &&
+            candidate.api_trade_available_flag() &&
+            found == nullptr
+        ) {
+            found = &candidate;
         }
     }
 
     if (found == nullptr) {
         throw std::runtime_error(
-            "instrument not found: " + ticker
+            "API-tradable instrument not found: " +
+            ticker
         );
     }
 
-    /*
-     * Step 2:
-     * Get full instrument information.
-     *
-     * FindInstrument does not contain everything
-     * we want, so query by UID.
-     */
+    std::cout
+        << "Selected:"
+        << "\n  ticker: "
+        << found->ticker()
+        << "\n  class:  "
+        << found->class_code()
+        << "\n  uid:    "
+        << found->uid()
+        << '\n';
 
+    /*
+     * Get full instrument information.
+     */
     grpc::ClientContext infoContext;
+
     addAuthorization(
         infoContext,
         readOnlyToken_
@@ -251,11 +290,10 @@ InstrumentInfo TBankMarket::getInstrument(
         infoResponse.instrument();
 
     /*
-     * Step 3:
-     * Obtain current best ask from order book.
+     * Get order book for THE SAME selected UID.
      */
-
     grpc::ClientContext orderBookContext;
+
     addAuthorization(
         orderBookContext,
         readOnlyToken_
@@ -282,7 +320,15 @@ InstrumentInfo TBankMarket::getInstrument(
         "GetOrderBook"
     );
 
+    double bestBid = 0.0;
     double bestAsk = 0.0;
+
+    if (!orderBookResponse.bids().empty()) {
+        bestBid =
+            quotationToDouble(
+                orderBookResponse.bids(0).price()
+            );
+    }
 
     if (!orderBookResponse.asks().empty()) {
         bestAsk =
@@ -293,16 +339,26 @@ InstrumentInfo TBankMarket::getInstrument(
 
     InstrumentInfo result;
 
-    result.ticker = grpcInstrument.ticker();
-    result.name = grpcInstrument.name();
-    result.uid = grpcInstrument.uid();
-    result.lot = grpcInstrument.lot();
-    result.bestAsk = bestAsk;
+    result.ticker =
+        grpcInstrument.ticker();
+
+    result.name =
+        grpcInstrument.name();
+
+    result.uid =
+        grpcInstrument.uid();
+
+    result.lot =
+        grpcInstrument.lot();
+
+    result.bestBid =
+        bestBid;
+
+    result.bestAsk =
+        bestAsk;
 
     return result;
 }
-
-
 std::vector<Candle> TBankMarket::getCandles(
     const InstrumentInfo& instrument,
     std::chrono::system_clock::time_point from,
@@ -405,7 +461,6 @@ std::vector<Candle> TBankMarket::getCandles(
     return candles;
 }
 
-
 OrderResult TBankMarket::buy(
     const Client& client,
     const InstrumentInfo& instrument,
@@ -445,10 +500,6 @@ OrderResult TBankMarket::buy(
 
     grpc::ClientContext context;
 
-    /*
-     * Здесь принципиально используется trading token
-     * Client, а НЕ readOnlyToken_ Market.
-     */
     addAuthorization(
         context,
         client.getTradingToken()
@@ -486,6 +537,25 @@ OrderResult TBankMarket::buy(
         request.mutable_price()
     );
 
+    request.set_time_in_force(
+        ti::TIME_IN_FORCE_FILL_OR_KILL
+    );
+
+    request.set_price_type(
+        ti::PRICE_TYPE_CURRENCY
+    );
+
+    request.set_confirm_margin_trade(
+        false
+    );
+
+    std::cout
+        << "PostOrder BUY:\n"
+        << "  ticker: " << instrument.ticker << '\n'
+        << "  uid:    " << instrument.uid << '\n'
+        << "  lots:   " << lots << '\n'
+        << "  price:  " << limitPrice << '\n';
+
     grpc::Status status =
         ordersStub_->PostOrder(
             &context,
@@ -493,10 +563,14 @@ OrderResult TBankMarket::buy(
             &response
         );
 
-    checkStatus(
-        status,
-        "PostOrder"
-    );
+    if (!status.ok()) {
+        throw std::runtime_error(
+            "PostOrder BUY failed: code=" +
+            std::to_string(status.error_code()) +
+            ", message=" +
+            status.error_message()
+        );
+    }
 
     OrderResult result;
 
@@ -516,7 +590,6 @@ OrderResult TBankMarket::buy(
 
     return result;
 }
-
 
 ti::CandleInterval
 TBankMarket::toGrpcCandleInterval(
@@ -627,16 +700,53 @@ OrderResult TBankMarket::sell(
     double limitPrice
 )
 {
-    // validation ...
+    if (instrument.uid.empty()) {
+        throw std::invalid_argument(
+            "instrument UID must not be empty"
+        );
+    }
+
+    if (lots <= 0) {
+        throw std::invalid_argument(
+            "lots must be positive"
+        );
+    }
+
+    if (limitPrice <= 0.0) {
+        throw std::invalid_argument(
+            "limitPrice must be positive"
+        );
+    }
+
+    if (client.getTradingToken().empty()) {
+        throw std::runtime_error(
+            "trading token is empty"
+        );
+    }
+
+    if (client.getAccountId().empty()) {
+        throw std::runtime_error(
+            "account id is empty"
+        );
+    }
 
     grpc::ClientContext context;
-    addAuthorization(context, client.getTradingToken());
+
+    addAuthorization(
+        context,
+        client.getTradingToken()
+    );
 
     ti::PostOrderRequest request;
     ti::PostOrderResponse response;
 
-    request.set_instrument_id(instrument.uid);
-    request.set_quantity(lots);
+    request.set_instrument_id(
+        instrument.uid
+    );
+
+    request.set_quantity(
+        lots
+    );
 
     request.set_direction(
         ti::ORDER_DIRECTION_SELL
@@ -659,6 +769,18 @@ OrderResult TBankMarket::sell(
         request.mutable_price()
     );
 
+    request.set_time_in_force(
+        ti::TIME_IN_FORCE_FILL_OR_KILL
+    );
+
+    request.set_price_type(
+        ti::PRICE_TYPE_CURRENCY
+    );
+
+    request.set_confirm_margin_trade(
+        false
+    );
+
     grpc::Status status =
         ordersStub_->PostOrder(
             &context,
@@ -666,10 +788,14 @@ OrderResult TBankMarket::sell(
             &response
         );
 
-    checkStatus(
-        status,
-        "PostOrder SELL"
-    );
+    if (!status.ok()) {
+        throw std::runtime_error(
+            "PostOrder SELL failed: code=" +
+            std::to_string(status.error_code()) +
+            ", message=" +
+            status.error_message()
+        );
+    }
 
     OrderResult result;
 
@@ -688,6 +814,60 @@ OrderResult TBankMarket::sell(
         response.lots_executed();
 
     return result;
+}
+
+void TBankMarket::debugLqdt()
+{
+    grpc::ClientContext context;
+    addAuthorization(
+        context,
+        readOnlyToken_
+    );
+
+    ti::FindInstrumentRequest request;
+    ti::FindInstrumentResponse response;
+
+    request.set_query("LQDT");
+
+    grpc::Status status =
+        instrumentsStub_->FindInstrument(
+            &context,
+            request,
+            &response
+        );
+
+    checkStatus(
+        status,
+        "FindInstrument LQDT"
+    );
+
+    std::cout
+        << "Found LQDT candidates: "
+        << response.instruments_size()
+        << '\n';
+
+    for (const auto& instrument :
+         response.instruments())
+    {
+        if (instrument.ticker() != "LQDT") {
+            continue;
+        }
+
+        std::cout
+            << "\nLQDT candidate"
+            << "\n  ticker:    "
+            << instrument.ticker()
+            << "\n  classCode: "
+            << instrument.class_code()
+            << "\n  UID:       "
+            << instrument.uid()
+            << "\n  FIGI:      "
+            << instrument.figi()
+            << "\n  apiTrade:  "
+            << std::boolalpha
+            << instrument.api_trade_available_flag()
+            << '\n';
+    }
 }
 
 AccountInfo TBankMarket::getAccountInfo(
