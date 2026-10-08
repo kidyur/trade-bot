@@ -1,5 +1,8 @@
 include(FetchContent)
 
+add_subdirectory(unit)
+add_subdirectory(mocks)
+
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 
 FetchContent_Declare(
@@ -10,19 +13,4 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(googletest)
 
-add_executable(
-    unit_tests
-    client_test.cpp
-)
-
-target_link_libraries(
-    unit_tests
-    PRIVATE
-        GTest::gtest
-        GTest::gtest_main
-        GTest::gmock
-)
-
 include(GoogleTest)
-
-gtest_discover_tests(unit_tests)

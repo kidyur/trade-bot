@@ -14,6 +14,7 @@ class Client;
 // RestAPI implementation
 class IMarket {
 public:
+    virtual ~IMarket() = default;
     virtual InstrumentInfo getInstrument(const std::string& ticker) = 0;
 
 
