@@ -14,10 +14,10 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 include(cmake/Options.cmake)
 
-add_subdirectory(libs)
-
 enable_testing()
 
+add_subdirectory(libs)
 add_subdirectory(tests)
 add_subdirectory(benchmarks)
 add_subdirectory(tools)
+
