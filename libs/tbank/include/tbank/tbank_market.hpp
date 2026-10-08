@@ -7,15 +7,15 @@
 #include <chrono>
 #include <memory>
 #include <grpcpp/grpcpp.h>
-#include "types.hpp"
-#include "imarket.hpp"
+#include "core/types.hpp"
+#include "core/imarket.hpp"
 
 
 // Generated from T-Invest .proto files
-#include "marketdata.grpc.pb.h"
-#include "instruments.grpc.pb.h"
-#include "orders.grpc.pb.h"
-#include "operations.grpc.pb.h"
+#include "tbank_proto/marketdata.grpc.pb.h"
+#include "tbank_proto/instruments.grpc.pb.h"
+#include "tbank_proto/orders.grpc.pb.h"
+#include "tbank_proto/operations.grpc.pb.h"
 
 
 class TBankMarket final : public IMarket {

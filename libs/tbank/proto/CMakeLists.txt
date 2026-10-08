@@ -3,11 +3,15 @@ find_package(gRPC CONFIG REQUIRED)
 find_program(SED_EXECUTABLE sed REQUIRED)
 
 set(PROTO_DIR
-    ${PROJECT_SOURCE_DIR}/proto
+    ${PROJECT_SOURCE_DIR}/libs/tbank/proto
 )
 
 set(GENERATED_DIR
     ${CMAKE_CURRENT_BINARY_DIR}/generated
+)
+
+set(TBANK_GENERATED_DIR
+    ${GENERATED_DIR}/tbank_proto
 )
 
 set(FIELD_BEHAVIOR_PROTO
@@ -47,15 +51,6 @@ set(GRPC_HDRS)
 
 
 foreach(PROTO_FILE IN LISTS TBANK_PROTO_INPUTS)
-
-    # Example:
-    #
-    # PROTO_FILE =
-    # /home/.../proto/common.proto
-    #
-    # PROTO_NAME =
-    # common
-
     get_filename_component(
         PROTO_NAME
         ${PROTO_FILE}
@@ -64,22 +59,22 @@ foreach(PROTO_FILE IN LISTS TBANK_PROTO_INPUTS)
 
     list(
         APPEND PROTO_SRCS
-        ${GENERATED_DIR}/${PROTO_NAME}.pb.cc
+        ${TBANK_GENERATED_DIR}/${PROTO_NAME}.pb.cc
     )
 
     list(
         APPEND PROTO_HDRS
-        ${GENERATED_DIR}/${PROTO_NAME}.pb.h
+        ${TBANK_GENERATED_DIR}/${PROTO_NAME}.pb.h
     )
 
     list(
         APPEND GRPC_SRCS
-        ${GENERATED_DIR}/${PROTO_NAME}.grpc.pb.cc
+        ${TBANK_GENERATED_DIR}/${PROTO_NAME}.grpc.pb.cc
     )
 
     list(
         APPEND GRPC_HDRS
-        ${GENERATED_DIR}/${PROTO_NAME}.grpc.pb.h
+        ${TBANK_GENERATED_DIR}/${PROTO_NAME}.grpc.pb.h
     )
 
 endforeach()
@@ -91,12 +86,12 @@ endforeach()
 
 set(
     FIELD_BEHAVIOR_SRC
-    ${GENERATED_DIR}/google/api/field_behavior.pb.cc
+    ${TBANK_GENERATED_DIR}/google/api/field_behavior.pb.cc
 )
 
 set(
     FIELD_BEHAVIOR_HDR
-    ${GENERATED_DIR}/google/api/field_behavior.pb.h
+    ${TBANK_GENERATED_DIR}/google/api/field_behavior.pb.h
 )
 
 
@@ -130,13 +125,13 @@ add_custom_command(
         ${CMAKE_COMMAND}
         -E
         make_directory
-        ${GENERATED_DIR}
+        ${TBANK_GENERATED_DIR}
 
     COMMAND
         ${CMAKE_COMMAND}
         -E
         make_directory
-        ${GENERATED_DIR}/google/api
+        ${TBANK_GENERATED_DIR}/google/api
 
 
     # --------------------------------------------------------
@@ -148,7 +143,7 @@ add_custom_command(
 
     ARGS
         --proto_path=${PROTO_DIR}
-        --cpp_out=${GENERATED_DIR}
+        --cpp_out=${TBANK_GENERATED_DIR}
         ${FIELD_BEHAVIOR_PROTO}
 
 
@@ -161,7 +156,7 @@ add_custom_command(
 
     ARGS
         --proto_path=${PROTO_DIR}
-        --cpp_out=${GENERATED_DIR}
+        --cpp_out=${TBANK_GENERATED_DIR}
         ${TBANK_PROTO_INPUTS}
 
 
@@ -174,7 +169,7 @@ add_custom_command(
 
     ARGS
         --proto_path=${PROTO_DIR}
-        --grpc_out=${GENERATED_DIR}
+        --grpc_out=${TBANK_GENERATED_DIR}
         --plugin=protoc-gen-grpc=$<TARGET_FILE:gRPC::grpc_cpp_plugin>
         ${TBANK_PROTO_INPUTS}
 
@@ -222,14 +217,11 @@ add_custom_target(
 # tbank_proto library
 # ------------------------------------------------------------
 
-add_library(
-    tbank_proto
+add_library(tbank_proto
     STATIC
-
-    ${FIELD_BEHAVIOR_SRC}
-
-    ${PROTO_SRCS}
-    ${GRPC_SRCS}
+        ${FIELD_BEHAVIOR_SRC}
+        ${PROTO_SRCS}
+        ${GRPC_SRCS}
 )
 
 add_dependencies(
@@ -237,16 +229,12 @@ add_dependencies(
     generate_tbank_proto
 )
 
-target_include_directories(
-    tbank_proto
-
+target_include_directories(tbank_proto
     PUBLIC
         ${GENERATED_DIR}
 )
 
-target_link_libraries(
-    tbank_proto
-
+target_link_libraries(tbank_proto
     PUBLIC
         protobuf::libprotobuf
         gRPC::grpc++

@@ -18,7 +18,6 @@ add_executable(
 target_link_libraries(
     unit_tests
     PRIVATE
-        trade
         GTest::gtest
         GTest::gtest_main
         GTest::gmock

@@ -7,10 +7,10 @@
 #include <string>
 #include <string_view>
 
-#include "client.hpp"
-#include "imarket.hpp"
-#include "tbank_market.hpp"
-#include "types.hpp"
+#include "core/client.hpp"
+#include "core/imarket.hpp"
+#include "tbank/tbank_market.hpp"
+#include "core/types.hpp"
 
 
 namespace

@@ -14,36 +14,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 include(cmake/Options.cmake)
 
-
-add_subdirectory(proto)
-
-
-add_library(trade
-    STATIC
-        src/client.cpp
-        src/tbank_market.cpp
-        src/pandas_bridge.cpp
-)
-
-target_include_directories(trade
-    PUBLIC
-        ${PROJECT_SOURCE_DIR}/include
-)
-
-target_link_libraries(trade
-    PUBLIC
-        tbank_proto
-)
-
-target_compile_options(
-    trade
-
-    PRIVATE
-        -Wall
-        -Wextra
-        -Wpedantic
-)
-
+add_subdirectory(libs)
 
 enable_testing()
 

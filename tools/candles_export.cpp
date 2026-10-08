@@ -5,9 +5,9 @@
 #include <stdexcept>
 #include <string>
 
-#include "client.hpp"
-#include "pandas_bridge.hpp"
-#include "tbank_market.hpp"
+#include "core/client.hpp"
+#include "utils/pandas_bridge.hpp"
+#include "tbank/tbank_market.hpp"
 
 std::chrono::system_clock::duration parseRange(
     const std::string& value
