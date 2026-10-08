@@ -229,9 +229,13 @@ add_dependencies(
     generate_tbank_proto
 )
 
+message(GENERATED_DIR: ${GENERATED_DIR})
+
 target_include_directories(tbank_proto
     PUBLIC
         ${GENERATED_DIR}
+    PRIVATE
+        ${TBANK_GENERATED_DIR}
 )
 
 target_link_libraries(tbank_proto
