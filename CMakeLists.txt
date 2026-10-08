@@ -30,6 +30,7 @@ endif()
 add_subdirectory(proto)
 
 
+
 add_library(trade
     STATIC
         src/client.cpp
@@ -56,24 +57,6 @@ target_compile_options(
         -Wpedantic
 )
 
-
-add_executable(main src/main.cpp)
-
-target_link_libraries(main
-    PRIVATE
-        trade
-)
-
-target_compile_options(main
-    PRIVATE
-        -Wall
-        -Wextra
-        -Wpedantic
-        -O3
-        -flto
-        -march=native
-        -mtune=native
-)
 
 enable_testing()
 
