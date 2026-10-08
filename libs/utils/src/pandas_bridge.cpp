@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 
-#include "core/types.hpp"
-#include "utils/pandas_bridge.hpp"
+#include <core/types.hpp>
+#include <utils/pandas_bridge.hpp>
 
 
 void candlesToCsv(
