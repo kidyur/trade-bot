@@ -1,3 +1,7 @@
+find_package(Protobuf REQUIRED)
+find_package(gRPC CONFIG REQUIRED)
+find_program(SED_EXECUTABLE sed REQUIRED)
+
 set(PROTO_DIR
     ${PROJECT_SOURCE_DIR}/proto
 )

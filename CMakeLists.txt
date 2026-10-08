@@ -12,10 +12,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(Protobuf REQUIRED)
-find_package(gRPC CONFIG REQUIRED)
-find_program(SED_EXECUTABLE sed REQUIRED)
-
 
 option(
     NATIVE_OPTIMIZATION
