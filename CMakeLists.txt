@@ -79,6 +79,8 @@ target_compile_options(main
         -mtune=native
 )
 
+enable_testing()
 
+add_subdirectory(tests)
 add_subdirectory(benchmarks)
 add_subdirectory(tools)
