@@ -1,1 +1,2 @@
 add_subdirectory(core_tests)
+add_subdirectory(strategies_tests)

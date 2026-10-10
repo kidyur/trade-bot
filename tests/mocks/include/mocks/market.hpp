@@ -2,6 +2,8 @@
 #include <core/client.hpp>
 #include <core/types.hpp>
 
+#include <gmock/gmock.h>
+
 #include <vector>
 #include <chrono>
 #include <string>
