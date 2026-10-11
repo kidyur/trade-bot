@@ -86,6 +86,12 @@ OrderResult Client::buyForBudget(
             maxBudget / lotPrice
         );
 
+    if (lots <= 0) {
+        throw std::runtime_error(
+            "budget is too small to buy one lot"
+        );
+    }
+
     return market_->buy(
         *this,
         instrument,

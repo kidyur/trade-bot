@@ -18,10 +18,10 @@ void Engine::start(
     const int intervalSec)
 {
     if (strgName.size() == 0) 
-        throw new std::invalid_argument("strategy's name must be non-empty");
+        throw std::invalid_argument("strategy's name must be non-empty");
 
-    if (tradingThreads_.find(strgName) == tradingThreads_.cend()) 
-        throw new std::invalid_argument("strategy's name must be non-empty");
+    if (tradingThreads_.find(strgName) != tradingThreads_.cend()) 
+        throw std::invalid_argument("strategy with this name already exists");
         
     std::unique_ptr<TradingThread> thrd = std::make_unique<TradingThread>(
         strategy,
@@ -37,14 +37,14 @@ void Engine::start(
 void Engine::kill(const std::string& strategyName) 
 {
     stop(strategyName);
-    tradingThreads_.erase(strategyName);
+    tradingThreads_.erase(tradingThreads_.find(strategyName));
 }
 
 
 void Engine::stop(const std::string& strategyName) 
 {
     if (tradingThreads_.find(strategyName) == tradingThreads_.cend()) {
-        throw new std::invalid_argument("Trading thread with this name does not exist");
+        throw std::invalid_argument("Trading thread with this name does not exist");
     }
     tradingThreads_[strategyName]->stop();
 }
@@ -52,7 +52,7 @@ void Engine::stop(const std::string& strategyName)
 void Engine::resume(const std::string& strategyName) 
 {
     if (tradingThreads_.find(strategyName) == tradingThreads_.cend()) {
-        throw new std::invalid_argument("Trading thread with this name does not exist");
+        throw std::invalid_argument("Trading thread with this name does not exist");
     }
     tradingThreads_[strategyName]->resume();
 }

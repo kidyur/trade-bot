@@ -7,11 +7,12 @@ TradingThread::TradingThread(
     const int intervalSec
 ) 
 : client_(std::move(client))
-, strg_(std::move(strg)) 
+, strg_(std::move(strg))
 , ticker_(ticker)
+, intervalSec_(intervalSec)
 {
     if (intervalSec <= 0) 
-        throw new std::invalid_argument("interval must be positive integer");
+        throw std::invalid_argument("interval must be positive integer");
     
     isRunning_.store(true);
     thread_ = std::thread(&TradingThread::loopSeconds_, this, intervalSec_);
@@ -21,12 +22,16 @@ TradingThread::TradingThread(
 void TradingThread::stop() 
 {
     isRunning_.store(false);
-    thread_.join();
+    if (thread_.joinable())
+        thread_.join();
 }
 
 
 void TradingThread::resume()
 {
+    if (isRunning_.load()) {
+        return;
+    }
     isRunning_.store(true);
     thread_ = std::thread(&TradingThread::loopSeconds_, this, intervalSec_);
 }

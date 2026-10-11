@@ -1,463 +1,373 @@
-#include <gtest/gtest.h>
-#include <gmock/gmock.h>
+#include "test_doubles.hpp"
 
-#include <chrono>
+#include <gmock/gmock.h>
+#include <gtest/gtest.h>
+
 #include <memory>
 #include <stdexcept>
 #include <string>
-#include <vector>
-
-#include <core/client.hpp>
-#include <core/imarket.hpp>
-#include <core/types.hpp>
-
-#include <mocks/market.hpp>
 
 
 using ::testing::_;
+using ::testing::Field;
+using ::testing::Ref;
 using ::testing::Return;
+using ::testing::StrictMock;
 
 
-// ============================================================
-// Constructor / getters
-// ============================================================
+class ClientTest : public ::testing::Test {
+protected:
+    std::shared_ptr<StrictMock<MockMarket>> market_ =
+        std::make_shared<StrictMock<MockMarket>>();
 
-TEST(ClientTest, StoresAccountIdAndTradingToken)
+    Client client_{market_, "account", "token"};
+};
+
+
+TEST_F(ClientTest, StoresCredentials)
 {
-    auto market = std::make_shared<MockMarket>();
-
-    Client client(
-        market,
-        "account-123",
-        "token-456"
-    );
-
-    EXPECT_EQ(client.getAccountId(), "account-123");
-    EXPECT_EQ(client.getTradingToken(), "token-456");
+    EXPECT_EQ(client_.getAccountId(), "account");
+    EXPECT_EQ(client_.getTradingToken(), "token");
 }
 
 
-// ============================================================
-// buyLots
-// ============================================================
-
-TEST(ClientTest, BuyLotsRejectsZeroLots)
+TEST_F(ClientTest, BuyLotsRejectsZeroLots)
 {
-    auto market = std::make_shared<MockMarket>();
-
-    Client client(
-        market,
-        "account",
-        "token"
-    );
-
-    EXPECT_THROW(
-        client.buyLots("LQDT", 0),
-        std::invalid_argument
-    );
+    EXPECT_THROW(client_.buyLots("LQDT", 0), std::invalid_argument);
 }
 
 
-TEST(ClientTest, BuyLotsRejectsNegativeLots)
+TEST_F(ClientTest, BuyLotsRejectsNegativeLots)
 {
-    auto market = std::make_shared<MockMarket>();
-
-    Client client(
-        market,
-        "account",
-        "token"
-    );
-
-    EXPECT_THROW(
-        client.buyLots("LQDT", -1),
-        std::invalid_argument
-    );
+    EXPECT_THROW(client_.buyLots("LQDT", -1), std::invalid_argument);
 }
 
 
-TEST(ClientTest, BuyLotsUsesBestAsk)
+TEST_F(ClientTest, BuyLotsRejectsInvalidBestAsk)
 {
-    auto market = std::make_shared<MockMarket>();
+    InstrumentInfo instrument = makeInstrument();
+    instrument.bestAsk = 0.0;
 
-    InstrumentInfo instrument;
-    instrument.ticker = "LQDT";
-    instrument.uid = "test-uid";
-    instrument.lotSize = 1;
-    instrument.bestBid = 101.20;
-    instrument.bestAsk = 101.25;
+    EXPECT_CALL(*market_, getInstrument("LQDT"))
+        .WillOnce(Return(instrument));
+
+    EXPECT_THROW(client_.buyLots("LQDT", 1), std::runtime_error);
+}
+
+
+TEST_F(ClientTest, BuyLotsUsesBestAskAndReturnsMarketResult)
+{
+    const InstrumentInfo instrument = makeInstrument();
+    const OrderResult expected = makeOrderResult("buy-order", 2, 2);
+
+    EXPECT_CALL(*market_, getInstrument("LQDT"))
+        .WillOnce(Return(instrument));
 
     EXPECT_CALL(
-        *market,
-        getInstrument("LQDT")
-    )
-    .WillOnce(
-        Return(instrument)
-    );
-
-    OrderResult expectedResult;
-    expectedResult.orderId = "buy-order";
-    expectedResult.lotsRequested = 2;
-    expectedResult.lotsExecuted = 2;
-
-    EXPECT_CALL(
-        *market,
+        *market_,
         buy(
-            _,
-            _,
+            Ref(client_),
+            Field(&InstrumentInfo::uid, instrument.uid),
             2,
-            101.25
+            instrument.bestAsk
         )
     )
-    .WillOnce(
-        Return(expectedResult)
-    );
+        .WillOnce(Return(expected));
 
-    Client client(
-        market,
-        "account",
-        "token"
-    );
+    const OrderResult actual = client_.buyLots("LQDT", 2);
 
-    const OrderResult result =
-        client.buyLots("LQDT", 2);
-
-    EXPECT_EQ(result.orderId, "buy-order");
-    EXPECT_EQ(result.lotsRequested, 2);
-    EXPECT_EQ(result.lotsExecuted, 2);
+    EXPECT_EQ(actual.orderId, expected.orderId);
+    EXPECT_EQ(actual.lotsRequested, expected.lotsRequested);
+    EXPECT_EQ(actual.lotsExecuted, expected.lotsExecuted);
 }
 
 
-// ============================================================
-// buyForBudget
-// ============================================================
-
-TEST(ClientTest, BuyForBudgetCalculatesWholeLots)
+TEST_F(ClientTest, BuyForBudgetRejectsNonPositiveBudget)
 {
-    auto market = std::make_shared<MockMarket>();
+    EXPECT_THROW(client_.buyForBudget("LQDT", 0.0), std::invalid_argument);
+    EXPECT_THROW(client_.buyForBudget("LQDT", -1.0), std::invalid_argument);
+}
 
-    InstrumentInfo instrument;
-    instrument.ticker = "TEST";
-    instrument.lotSize = 2;
+
+TEST_F(ClientTest, BuyForBudgetRejectsInvalidBestAsk)
+{
+    InstrumentInfo instrument = makeInstrument();
+    instrument.bestAsk = 0.0;
+
+    EXPECT_CALL(*market_, getInstrument("LQDT"))
+        .WillOnce(Return(instrument));
+
+    EXPECT_THROW(client_.buyForBudget("LQDT", 1000.0), std::runtime_error);
+}
+
+
+TEST_F(ClientTest, BuyForBudgetRejectsInvalidLotSize)
+{
+    InstrumentInfo instrument = makeInstrument();
+    instrument.lotSize = 0;
+
+    EXPECT_CALL(*market_, getInstrument("LQDT"))
+        .WillOnce(Return(instrument));
+
+    EXPECT_THROW(client_.buyForBudget("LQDT", 1000.0), std::runtime_error);
+}
+
+
+TEST_F(ClientTest, BuyForBudgetRejectsBudgetBelowOneLot)
+{
+    InstrumentInfo instrument = makeInstrument();
+    instrument.lotSize = 10;
+    instrument.bestAsk = 101.0;
+
+    EXPECT_CALL(*market_, getInstrument("LQDT"))
+        .WillOnce(Return(instrument));
+
+    EXPECT_THROW(client_.buyForBudget("LQDT", 1000.0), std::runtime_error);
+}
+
+
+TEST_F(ClientTest, BuyForBudgetRoundsDownToWholeLots)
+{
+    InstrumentInfo instrument = makeInstrument();
+    instrument.lotSize = 10;
     instrument.bestAsk = 100.0;
 
-    EXPECT_CALL(
-        *market,
-        getInstrument("TEST")
-    )
-    .WillOnce(
-        Return(instrument)
-    );
+    const OrderResult expected = makeOrderResult("budget-buy", 2, 2);
 
-    // One lot costs:
-    //
-    // 2 * 100 = 200
-    //
-    // 1000 / 200 = 5 lots.
+    EXPECT_CALL(*market_, getInstrument("LQDT"))
+        .WillOnce(Return(instrument));
 
     EXPECT_CALL(
-        *market,
-        buy(
-            _,
-            _,
-            5,
-            100.0
-        )
+        *market_,
+        buy(Ref(client_), _, 2, instrument.bestAsk)
     )
-    .WillOnce(
-        Return(OrderResult{})
-    );
+        .WillOnce(Return(expected));
 
-    Client client(
-        market,
-        "account",
-        "token"
-    );
+    const OrderResult actual = client_.buyForBudget("LQDT", 2999.0);
 
-    client.buyForBudget("TEST", 1000.0);
+    EXPECT_EQ(actual.orderId, expected.orderId);
+    EXPECT_EQ(actual.lotsRequested, 2);
+    EXPECT_EQ(actual.lotsExecuted, 2);
 }
 
 
-TEST(ClientTest, BuyForBudgetRoundsLotsDown)
+TEST_F(ClientTest, SellLotsRejectsNonPositiveLots)
 {
-    auto market = std::make_shared<MockMarket>();
-
-    InstrumentInfo instrument;
-    instrument.ticker = "TEST";
-    instrument.lotSize = 2;
-    instrument.bestAsk = 100.0;
-
-    EXPECT_CALL(
-        *market,
-        getInstrument("TEST")
-    )
-    .WillOnce(
-        Return(instrument)
-    );
-
-    // One lot costs 200.
-    //
-    // 999 / 200 = 4 whole lots.
-
-    EXPECT_CALL(
-        *market,
-        buy(
-            _,
-            _,
-            4,
-            100.0
-        )
-    )
-    .WillOnce(
-        Return(OrderResult{})
-    );
-
-    Client client(
-        market,
-        "account",
-        "token"
-    );
-
-    client.buyForBudget("TEST", 999.0);
+    EXPECT_THROW(client_.sellLots("LQDT", 0), std::invalid_argument);
+    EXPECT_THROW(client_.sellLots("LQDT", -1), std::invalid_argument);
 }
 
 
-// ============================================================
-// sellLots
-// ============================================================
-
-TEST(ClientTest, SellLotsRejectsZeroLots)
+TEST_F(ClientTest, SellLotsRejectsInvalidBestBid)
 {
-    auto market = std::make_shared<MockMarket>();
+    InstrumentInfo instrument = makeInstrument();
+    instrument.bestBid = 0.0;
 
-    Client client(
-        market,
-        "account",
-        "token"
-    );
+    EXPECT_CALL(*market_, getInstrument("LQDT"))
+        .WillOnce(Return(instrument));
 
-    EXPECT_THROW(
-        client.sellLots("LQDT", 0),
-        std::invalid_argument
-    );
+    EXPECT_THROW(client_.sellLots("LQDT", 1), std::runtime_error);
 }
 
 
-TEST(ClientTest, SellLotsRejectsNegativeLots)
+TEST_F(ClientTest, SellLotsUsesBestBidAndReturnsMarketResult)
 {
-    auto market = std::make_shared<MockMarket>();
+    const InstrumentInfo instrument = makeInstrument();
+    const OrderResult expected = makeOrderResult("sell-order", 3, 3);
 
-    Client client(
-        market,
-        "account",
-        "token"
-    );
-
-    EXPECT_THROW(
-        client.sellLots("LQDT", -1),
-        std::invalid_argument
-    );
-}
-
-
-TEST(ClientTest, SellLotsUsesBestBid)
-{
-    auto market = std::make_shared<MockMarket>();
-
-    InstrumentInfo instrument;
-    instrument.ticker = "LQDT";
-    instrument.uid = "test-uid";
-    instrument.lotSize = 1;
-    instrument.bestBid = 99.50;
-    instrument.bestAsk = 99.70;
+    EXPECT_CALL(*market_, getInstrument("LQDT"))
+        .WillOnce(Return(instrument));
 
     EXPECT_CALL(
-        *market,
-        getInstrument("LQDT")
-    )
-    .WillOnce(
-        Return(instrument)
-    );
-
-    OrderResult expectedResult;
-    expectedResult.orderId = "sell-order";
-    expectedResult.lotsRequested = 3;
-    expectedResult.lotsExecuted = 3;
-
-    EXPECT_CALL(
-        *market,
+        *market_,
         sell(
-            _,
-            _,
+            Ref(client_),
+            Field(&InstrumentInfo::uid, instrument.uid),
             3,
-            99.50
+            instrument.bestBid
         )
     )
-    .WillOnce(
-        Return(expectedResult)
-    );
+        .WillOnce(Return(expected));
 
-    Client client(
-        market,
-        "account",
-        "token"
-    );
+    const OrderResult actual = client_.sellLots("LQDT", 3);
 
-    const OrderResult result =
-        client.sellLots("LQDT", 3);
-
-    EXPECT_EQ(result.orderId, "sell-order");
-    EXPECT_EQ(result.lotsRequested, 3);
-    EXPECT_EQ(result.lotsExecuted, 3);
+    EXPECT_EQ(actual.orderId, expected.orderId);
+    EXPECT_EQ(actual.lotsRequested, expected.lotsRequested);
+    EXPECT_EQ(actual.lotsExecuted, expected.lotsExecuted);
 }
 
 
-// ============================================================
-// sellForBudget
-// ============================================================
-
-TEST(ClientTest, SellForBudgetCalculatesWholeLots)
+TEST_F(ClientTest, SellForBudgetRejectsNonPositiveBudget)
 {
-    auto market = std::make_shared<MockMarket>();
+    EXPECT_THROW(client_.sellForBudget("LQDT", 0.0), std::invalid_argument);
+    EXPECT_THROW(client_.sellForBudget("LQDT", -1.0), std::invalid_argument);
+}
 
-    InstrumentInfo instrument;
-    instrument.ticker = "TEST";
-    instrument.lotSize = 2;
+
+TEST_F(ClientTest, SellForBudgetRejectsInvalidBestBid)
+{
+    InstrumentInfo instrument = makeInstrument();
+    instrument.bestBid = 0.0;
+
+    EXPECT_CALL(*market_, getInstrument("LQDT"))
+        .WillOnce(Return(instrument));
+
+    EXPECT_THROW(client_.sellForBudget("LQDT", 1000.0), std::runtime_error);
+}
+
+
+TEST_F(ClientTest, SellForBudgetRejectsInvalidLotSize)
+{
+    InstrumentInfo instrument = makeInstrument();
+    instrument.lotSize = 0;
+
+    EXPECT_CALL(*market_, getInstrument("LQDT"))
+        .WillOnce(Return(instrument));
+
+    EXPECT_THROW(client_.sellForBudget("LQDT", 1000.0), std::runtime_error);
+}
+
+
+TEST_F(ClientTest, SellForBudgetRejectsBudgetBelowOneLot)
+{
+    InstrumentInfo instrument = makeInstrument();
+    instrument.lotSize = 10;
     instrument.bestBid = 100.0;
 
-    EXPECT_CALL(
-        *market,
-        getInstrument("TEST")
-    )
-    .WillOnce(
-        Return(instrument)
-    );
+    EXPECT_CALL(*market_, getInstrument("LQDT"))
+        .WillOnce(Return(instrument));
 
-    // One lot is worth 200.
-    //
-    // 1000 / 200 = 5 lots.
-
-    EXPECT_CALL(
-        *market,
-        sell(
-            _,
-            _,
-            5,
-            100.0
-        )
-    )
-    .WillOnce(
-        Return(OrderResult{})
-    );
-
-    Client client(
-        market,
-        "account",
-        "token"
-    );
-
-    client.sellForBudget("TEST", 1000.0);
+    EXPECT_THROW(client_.sellForBudget("LQDT", 999.0), std::runtime_error);
 }
 
 
-// ============================================================
-// info()
-// ============================================================
-
-TEST(ClientTest, InfoReturnsAccountInfoFromMarket)
+TEST_F(ClientTest, SellForBudgetRoundsDownToWholeLots)
 {
-    auto market = std::make_shared<MockMarket>();
+    InstrumentInfo instrument = makeInstrument();
+    instrument.lotSize = 10;
+    instrument.bestBid = 100.0;
 
-    AccountInfo account;
-    account.portfolioValue = 150000.0;
-    account.cash = 25000.0;
+    const OrderResult expected = makeOrderResult("budget-sell", 2, 2);
+
+    EXPECT_CALL(*market_, getInstrument("LQDT"))
+        .WillOnce(Return(instrument));
 
     EXPECT_CALL(
-        *market,
-        getAccountInfo(_)
+        *market_,
+        sell(Ref(client_), _, 2, instrument.bestBid)
     )
-    .WillOnce(
-        Return(account)
-    );
+        .WillOnce(Return(expected));
 
-    Client client(
-        market,
-        "account",
-        "token"
-    );
+    const OrderResult actual = client_.sellForBudget("LQDT", 2999.0);
 
-    const AccountInfo result =
-        client.info();
-
-    EXPECT_DOUBLE_EQ(
-        result.portfolioValue,
-        150000.0
-    );
-
-    EXPECT_DOUBLE_EQ(
-        result.cash,
-        25000.0
-    );
+    EXPECT_EQ(actual.orderId, expected.orderId);
+    EXPECT_EQ(actual.lotsRequested, 2);
+    EXPECT_EQ(actual.lotsExecuted, 2);
 }
 
 
-// ============================================================
-// info(ticker)
-// ============================================================
-
-TEST(ClientTest, InfoByTickerReturnsPositionLots)
+TEST_F(ClientTest, ZeroLotsAdviceDoesNothing)
 {
-    auto market = std::make_shared<MockMarket>();
+    const StrategyAdvice advice = makeAdvice(OrderType::Buy, 0);
 
-    AccountInfo account;
+    const OrderResult result = client_.listenToAdvice(advice);
 
-    AccountPosition position;
-    position.lots = 42;
-
-    account.positions["LQDT"] = position;
-
-    EXPECT_CALL(
-        *market,
-        getAccountInfo(_)
-    )
-    .WillOnce(
-        Return(account)
-    );
-
-    Client client(
-        market,
-        "account",
-        "token"
-    );
-
-    EXPECT_EQ(
-        client.info("LQDT"),
-        42
-    );
+    EXPECT_TRUE(result.orderId.empty());
+    EXPECT_EQ(result.lotsRequested, 0);
+    EXPECT_EQ(result.lotsExecuted, 0);
 }
 
 
-TEST(ClientTest, InfoByTickerReturnsZeroWhenPositionDoesNotExist)
+TEST_F(ClientTest, NegativeLotsAdviceDoesNothing)
 {
-    auto market = std::make_shared<MockMarket>();
+    const StrategyAdvice advice = makeAdvice(OrderType::Sell, -3);
 
-    AccountInfo account;
+    const OrderResult result = client_.listenToAdvice(advice);
+
+    EXPECT_TRUE(result.orderId.empty());
+    EXPECT_EQ(result.lotsRequested, 0);
+    EXPECT_EQ(result.lotsExecuted, 0);
+}
+
+
+TEST_F(ClientTest, BuyAdviceDelegatesToBuyLots)
+{
+    const InstrumentInfo instrument = makeInstrument();
+    const OrderResult expected = makeOrderResult("advice-buy", 2, 2);
+    const StrategyAdvice advice = makeAdvice(OrderType::Buy, 2);
+
+    EXPECT_CALL(*market_, getInstrument("LQDT"))
+        .WillOnce(Return(instrument));
 
     EXPECT_CALL(
-        *market,
-        getAccountInfo(_)
+        *market_,
+        buy(Ref(client_), _, 2, instrument.bestAsk)
     )
-    .WillOnce(
-        Return(account)
-    );
+        .WillOnce(Return(expected));
 
-    Client client(
-        market,
-        "account",
-        "token"
-    );
+    const OrderResult actual = client_.listenToAdvice(advice);
 
-    EXPECT_EQ(
-        client.info("LQDT"),
-        0
-    );
+    EXPECT_EQ(actual.orderId, expected.orderId);
+    EXPECT_EQ(actual.lotsExecuted, 2);
+}
+
+
+TEST_F(ClientTest, SellAdviceDelegatesToSellLots)
+{
+    const InstrumentInfo instrument = makeInstrument();
+    const OrderResult expected = makeOrderResult("advice-sell", 3, 3);
+    const StrategyAdvice advice = makeAdvice(OrderType::Sell, 3);
+
+    EXPECT_CALL(*market_, getInstrument("LQDT"))
+        .WillOnce(Return(instrument));
+
+    EXPECT_CALL(
+        *market_,
+        sell(Ref(client_), _, 3, instrument.bestBid)
+    )
+        .WillOnce(Return(expected));
+
+    const OrderResult actual = client_.listenToAdvice(advice);
+
+    EXPECT_EQ(actual.orderId, expected.orderId);
+    EXPECT_EQ(actual.lotsExecuted, 3);
+}
+
+
+TEST_F(ClientTest, InfoReturnsAccountInfo)
+{
+    AccountInfo account;
+    account.portfolioValue = 12345.0;
+    account.cash = 678.0;
+
+    EXPECT_CALL(*market_, getAccountInfo(Ref(client_)))
+        .WillOnce(Return(account));
+
+    const AccountInfo actual = client_.info();
+
+    EXPECT_DOUBLE_EQ(actual.portfolioValue, account.portfolioValue);
+    EXPECT_DOUBLE_EQ(actual.cash, account.cash);
+}
+
+
+TEST_F(ClientTest, InfoByTickerReturnsPositionLots)
+{
+    AccountInfo account;
+    account.positions["LQDT"].lots = 17;
+
+    EXPECT_CALL(*market_, getAccountInfo(Ref(client_)))
+        .WillOnce(Return(account));
+
+    EXPECT_EQ(client_.info("LQDT"), 17);
+}
+
+
+TEST_F(ClientTest, InfoByTickerReturnsZeroForMissingPosition)
+{
+    AccountInfo account;
+
+    EXPECT_CALL(*market_, getAccountInfo(Ref(client_)))
+        .WillOnce(Return(account));
+
+    EXPECT_EQ(client_.info("LQDT"), 0);
 }
