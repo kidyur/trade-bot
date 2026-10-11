@@ -5,7 +5,7 @@
 #include <core/client.hpp>
 
 
-
+// TODO: buyLots and buyOnCash are duplicates of each other
 OrderResult Client::buyLots(
     const std::string& ticker,
     long long lots
@@ -26,17 +26,29 @@ OrderResult Client::buyLots(
         );
     }
 
-    BuyRequest request{
-        .lots = lots,
-        .limitPrice = instrument.bestAsk
-    };
-
     return market_->buy(
         *this,
         instrument,
-        request.lots,
-        request.limitPrice
+        lots,
+        instrument.bestAsk
     );
+}
+
+
+// TODO: do we always want to take an advice???
+OrderResult Client::listenToAdvice(const StrategyAdvice& advice) const 
+{
+    OrderResult result;
+
+    if (advice.lotsToExecute <= 0) 
+        return result;
+
+    if (advice.orderType == OrderType::Buy) {
+        result = buyLots(advice.ticker, advice.lotsToExecute);
+    } else if (advice.orderType == OrderType::Sell) {
+        result = sellLots(advice.ticker, advice.lotsToExecute);
+    }
+    return result;
 }
 
 
@@ -60,36 +72,25 @@ OrderResult Client::buyForBudget(
         );
     }
 
-    if (instrument.lot <= 0) {
+    if (instrument.lotSize <= 0) {
         throw std::runtime_error(
             "invalid lot size"
         );
     }
 
     const double lotPrice =
-        instrument.bestAsk * instrument.lot;
+        instrument.bestAsk * instrument.lotSize;
 
     const long long lots =
         static_cast<long long>(
             maxBudget / lotPrice
         );
 
-    if (lots <= 0) {
-        throw std::runtime_error(
-            "budget is too small to buy one lot"
-        );
-    }
-
-    BuyRequest request{
-        .lots = lots,
-        .limitPrice = instrument.bestAsk
-    };
-
     return market_->buy(
         *this,
         instrument,
-        request.lots,
-        request.limitPrice
+        lots,
+        instrument.bestAsk
     );
 }
 

@@ -1,23 +1,27 @@
 #include <strategies/simple_strategy.hpp>
 #include <core/types.hpp>
+#include <core/client.hpp>
+
 #include <iostream>
 
-void SimpleStrategy::step() {
+
+StrategyAdvice SimpleStrategy::getAdvice(const Client& client, const std::string& ticker) {
+    StrategyAdvice advice = {
+        .lotsToExecute = 0,
+        .ticker = ticker,
+    };
+
     if (orderCounter_ > 1) {
-        return;
+        return advice;
     }
 
-    OrderResult result;
+    advice.lotsToExecute = 1;
+
     if (orderCounter_ == 0) {
-        result = client_->buyLots(ticker_, 1);
+        advice.orderType = OrderType::Buy;
     } else {
-        result = client_->sellLots(ticker_, 1);
+        advice.orderType = OrderType::Sell;
     } 
 
-    if (result.lotsExecuted != 0) {
-        std::cout << "Order executed successfully" << std::endl;
-        orderCounter_++;
-    } else {
-        std::cout << "Order execution failed" << std::endl;
-    }
+    return advice;
 }

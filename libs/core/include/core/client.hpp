@@ -30,6 +30,8 @@ public:
 
     OrderResult sellForBudget(const std::string& ticker, double maxBudget) const;
 
+    OrderResult listenToAdvice(const StrategyAdvice&) const;
+
     AccountInfo info() const;
 
     long long info(const std::string& ticker) const;

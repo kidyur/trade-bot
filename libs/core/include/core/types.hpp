@@ -8,6 +8,17 @@
 #include <string>
 #include <unordered_map>
 
+enum class OrderType {
+    Buy = 0,
+    Sell
+}
+
+struct StrategyAdvice {
+    OrderType orderType = OrderType::Buy;
+    int lotsToExecute = 0;
+    std::string ticker = "";
+}
+
 struct AccountPosition {
     long long lots = 0;
     long long quantity = 0;
@@ -35,7 +46,7 @@ struct InstrumentInfo {
     std::string figi;
     std::string classCode;
     std::string currency;
-    int lot = 0;
+    int lotSize = 0;
 
     double lastPrice = 0.0;
     double bestBid = 0.0;
@@ -43,8 +54,8 @@ struct InstrumentInfo {
 };
 
 struct OrderResult {
-    std::string orderId;
-    std::string executionStatus;
+    std::string orderId = "";
+    std::string executionStatus = "";
     long long lotsRequested = 0;
     long long lotsExecuted = 0;
 };
