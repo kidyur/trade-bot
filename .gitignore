@@ -1,4 +1,6 @@
 build/
+.env
+config/
 
 todo.md
 *.csv

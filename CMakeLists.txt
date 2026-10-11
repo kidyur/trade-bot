@@ -20,4 +20,4 @@ add_subdirectory(libs)
 add_subdirectory(tests)
 add_subdirectory(benchmarks)
 add_subdirectory(tools)
-
+add_subdirectory(app)
