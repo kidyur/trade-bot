@@ -82,7 +82,7 @@ TEST(ClientTest, BuyLotsUsesBestAsk)
     InstrumentInfo instrument;
     instrument.ticker = "LQDT";
     instrument.uid = "test-uid";
-    instrument.lot = 1;
+    instrument.lotSize = 1;
     instrument.bestBid = 101.20;
     instrument.bestAsk = 101.25;
 
@@ -137,7 +137,7 @@ TEST(ClientTest, BuyForBudgetCalculatesWholeLots)
 
     InstrumentInfo instrument;
     instrument.ticker = "TEST";
-    instrument.lot = 2;
+    instrument.lotSize = 2;
     instrument.bestAsk = 100.0;
 
     EXPECT_CALL(
@@ -183,7 +183,7 @@ TEST(ClientTest, BuyForBudgetRoundsLotsDown)
 
     InstrumentInfo instrument;
     instrument.ticker = "TEST";
-    instrument.lot = 2;
+    instrument.lotSize = 2;
     instrument.bestAsk = 100.0;
 
     EXPECT_CALL(
@@ -266,7 +266,7 @@ TEST(ClientTest, SellLotsUsesBestBid)
     InstrumentInfo instrument;
     instrument.ticker = "LQDT";
     instrument.uid = "test-uid";
-    instrument.lot = 1;
+    instrument.lotSize = 1;
     instrument.bestBid = 99.50;
     instrument.bestAsk = 99.70;
 
@@ -321,7 +321,7 @@ TEST(ClientTest, SellForBudgetCalculatesWholeLots)
 
     InstrumentInfo instrument;
     instrument.ticker = "TEST";
-    instrument.lot = 2;
+    instrument.lotSize = 2;
     instrument.bestBid = 100.0;
 
     EXPECT_CALL(

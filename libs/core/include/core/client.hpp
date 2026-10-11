@@ -13,14 +13,10 @@ public:
         const std::shared_ptr<IMarket> market,
         const std::string& accountId,
         const std::string& tradingToken
-    ) noexcept
+    ) 
     : tradingToken_(tradingToken)
     , accountId_(accountId)
     , market_(market) {};
-
-    Client(const Client& cl) = delete;
-
-    Client& operator=(const Client& cl) = delete;
 
     OrderResult buyLots(const std::string& ticker, long long lots) const;
 
@@ -36,12 +32,12 @@ public:
 
     long long info(const std::string& ticker) const;
 
-    const std::string& getTradingToken() const noexcept 
+    const std::string& getTradingToken() const 
     { 
         return tradingToken_;
     };
 
-    const std::string& getAccountId() const noexcept
+    const std::string& getAccountId() const 
     {
         return accountId_;
     }

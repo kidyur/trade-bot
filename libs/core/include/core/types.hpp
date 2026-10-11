@@ -11,13 +11,13 @@
 enum class OrderType {
     Buy = 0,
     Sell
-}
+};
 
 struct StrategyAdvice {
     OrderType orderType = OrderType::Buy;
     int lotsToExecute = 0;
     std::string ticker = "";
-}
+};
 
 struct AccountPosition {
     long long lots = 0;

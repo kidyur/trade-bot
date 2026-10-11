@@ -10,7 +10,7 @@ class TradingStrategy {
 public:
     virtual ~TradingStrategy() = default;
  
-    StrategyAdvice getAdvice(const Client&, const std::string& ticker) = 0;
+    virtual StrategyAdvice getAdvice(const std::shared_ptr<Client>, const std::string& ticker) = 0;
 };
 
 #endif // TRADE_BOT_TRADE_STRATEGY_HPP

@@ -418,7 +418,7 @@ InstrumentInfo TBankMarket::getInstrument(
     result.uid =
         grpcInstrument.uid();
 
-    result.lot =
+    result.lotSize =
         grpcInstrument.lot();
 
     result.bestBid =

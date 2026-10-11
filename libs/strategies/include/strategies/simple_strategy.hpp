@@ -10,16 +10,10 @@
 
 class SimpleStrategy final : public TradingStrategy {
 public:
-    SimpleStrategy(
-        std::shared_ptr<Client> client,
-        std::string ticker
-    )
-        : client_(std::move(client))
-        , ticker_(std::move(ticker))
-    { }
+    SimpleStrategy() = default;
     ~SimpleStrategy() = default;
 
-    StrategyDecision getAdvice(const Client& client, const std::string& ticker) override;
+    StrategyAdvice getAdvice(const std::shared_ptr<Client> client, const std::string& ticker) override;
 private:
     int orderCounter_ = 0;
 };

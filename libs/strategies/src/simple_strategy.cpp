@@ -5,7 +5,7 @@
 #include <iostream>
 
 
-StrategyAdvice SimpleStrategy::getAdvice(const Client& client, const std::string& ticker) {
+StrategyAdvice SimpleStrategy::getAdvice(const std::shared_ptr<Client> client, const std::string& ticker) {
     StrategyAdvice advice = {
         .lotsToExecute = 0,
         .ticker = ticker,

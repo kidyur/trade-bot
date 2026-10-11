@@ -142,14 +142,14 @@ OrderResult Client::sellForBudget(
         );
     }
 
-    if (instrument.lot <= 0) {
+    if (instrument.lotSize <= 0) {
         throw std::runtime_error(
             "invalid instrument lot size"
         );
     }
 
     const double lotPrice =
-        instrument.bestBid * instrument.lot;
+        instrument.bestBid * instrument.lotSize;
 
     const long long lots =
         static_cast<long long>(

@@ -1,6 +1,7 @@
 
-#include <core/trade_strategy.hpp>
+#include <core/trading_strategy.hpp>
 #include <core/engine.hpp>
+#include <core/trading_thread.hpp>
 
 #include <iostream>
 #include <stdexcept>
@@ -11,19 +12,25 @@
 
 void Engine::start(
     const std::string& strgName,
-    const TradeStrategy strategy, 
-    const int intervalMs)
+    std::shared_ptr<TradingStrategy> strategy, 
+    const std::string& ticker,
+    std::shared_ptr<Client> client,
+    const int intervalSec)
 {
     if (strgName.size() == 0) 
         throw new std::invalid_argument("strategy's name must be non-empty");
 
-    if (tradingThreads_.find(strgName) == tradingThreads_::cend()) 
+    if (tradingThreads_.find(strgName) == tradingThreads_.cend()) 
         throw new std::invalid_argument("strategy's name must be non-empty");
         
-    std::unique_ptr<std::thread> strgThreadPtr 
-        = std::make_unique<std::thread(trade_, strategy, intervalMs)>();
+    std::unique_ptr<TradingThread> thrd = std::make_unique<TradingThread>(
+        strategy,
+        client,
+        ticker,
+        intervalSec
+    );
 
-    tradingThreads_[strgName] = std::move(strgThreadPtr); 
+    tradingThreads_[strgName] = std::move(thrd); 
 }
 
 
@@ -36,20 +43,29 @@ void Engine::kill(const std::string& strategyName)
 
 void Engine::stop(const std::string& strategyName) 
 {
-    tradingThreads_[strategyName].join();
+    if (tradingThreads_.find(strategyName) == tradingThreads_.cend()) {
+        throw new std::invalid_argument("Trading thread with this name does not exist");
+    }
+    tradingThreads_[strategyName]->stop();
 }
 
-
-void Engine::info(const std::string& strgName) const noexcept 
+void Engine::resume(const std::string& strategyName) 
 {
-    if (tradingThreads_.find(strgName) != tradingThreads_::cend()) {
-        const auto thread = tradingThreads_[strgName]; 
+    if (tradingThreads_.find(strategyName) == tradingThreads_.cend()) {
+        throw new std::invalid_argument("Trading thread with this name does not exist");
+    }
+    tradingThreads_[strategyName]->resume();
+}
+
+void Engine::info(const std::string& strgName)  
+{
+    if (tradingThreads_.find(strgName) != tradingThreads_.cend()) {
         std::cout 
             << "Trading strategy name: " << strgName << '\n'
-            << "Running (seconds): " << thread.getTimeInSec() << '\n'
-            << "Lots executed: " << thread.getLotsExecuted() << '\n'
-            << "Total profit (%): " << thread.getProfitPercentage() << '\n'
-            << "Total Profit (RUB):" << thread.getProfitRub() << std::endl;
+            << "Running (seconds): " << tradingThreads_[strgName]->getTimeRunning() << '\n'
+            << "Lots executed: " << tradingThreads_[strgName]->getLotsExecuted() << '\n'
+            << "Total profit (%): " << tradingThreads_[strgName]->getProfitPercentage() << '\n'
+            << "Total Profit (RUB):" << tradingThreads_[strgName]->getProfitRub() << std::endl;
     } else {
         std::cout 
             << "There is no trading thread with this name (" << strgName << ")." << std::endl;
@@ -57,13 +73,7 @@ void Engine::info(const std::string& strgName) const noexcept
 }
 
 
-void Engine::list() const noexcept {
+void Engine::list() {
     for (auto& [threadName, thread] : tradingThreads_) 
         info(threadName);
 };
-
-
-void Engine::trade_(const TradeStrategy strg, const int intervalMs) 
-{
-
-}

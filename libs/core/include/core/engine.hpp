@@ -4,6 +4,7 @@
 #include <core/trading_strategy.hpp>
 #include <core/trading_thread.hpp>
 #include <memory>
+#include <unordered_map>
 
 
 class Engine {
@@ -13,15 +14,23 @@ public:
     Engine& operator=(const Engine&) = delete;
     Engine& operator=(const Engine&&) = delete;
 
-    void start(const TradeStrategy strategy, const int intervalMs);
+    void start(
+        const std::string& strgName,
+        std::shared_ptr<TradingStrategy> strategy, 
+        const std::string& ticker,
+        std::shared_ptr<Client> client,
+        const int intervalSec
+    );
 
     void kill(const std::string& strgName);
 
     void stop(const std::string& strgName);
-    
-    void info(const std::string& strgName) const noexcept;
 
-    void list() const noexcept;
+    void resume(const std::string& strategyName);
+
+    void info(const std::string& strgName);
+
+    void list();
 
     static Engine& getInstance() {
         static Engine instance;
@@ -30,7 +39,7 @@ public:
 
 private:
     Engine() = default;
-    std::vector<std::unique_ptr<TradingThread>> tradingThreads_;
-}
+    std::unordered_map<std::string, std::unique_ptr<TradingThread>> tradingThreads_;
+};
 
 #endif // TRADE_BOT_ENGINE_HPP
