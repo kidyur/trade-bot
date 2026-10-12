@@ -621,13 +621,6 @@ OrderResult TBankMarket::buy(
         false
     );
 
-    std::cout
-        << "PostOrder BUY:\n"
-        << "  ticker: " << instrument.ticker << '\n'
-        << "  uid:    " << instrument.uid << '\n'
-        << "  lots:   " << lots << '\n'
-        << "  price:  " << limitPrice << '\n';
-
     grpc::Status status =
         ordersStub_->PostOrder(
             &context,
