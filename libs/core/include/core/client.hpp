@@ -5,6 +5,7 @@
 #include <memory>
 #include <core/types.hpp>
 #include <core/imarket.hpp>
+#include <cstdint>
 
 
 class Client {
@@ -18,11 +19,11 @@ public:
     , accountId_(accountId)
     , market_(market) {};
 
-    OrderResult buyLots(const std::string& ticker, long long lots) const;
+    OrderResult buyLots(const std::string& ticker, std::int64_t lots) const;
 
     OrderResult buyForBudget(const std::string& ticker, double maxBudget) const;
 
-    OrderResult sellLots(const std::string& ticker, long long lots) const;
+    OrderResult sellLots(const std::string& ticker, std::int64_t lots) const;
 
     OrderResult sellForBudget(const std::string& ticker, double maxBudget) const;
 
@@ -30,7 +31,7 @@ public:
 
     AccountInfo info() const;
 
-    long long info(const std::string& ticker) const;
+    std::int64_t info(const std::string& ticker) const;
 
     const std::string& getTradingToken() const 
     { 

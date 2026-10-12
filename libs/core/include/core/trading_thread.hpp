@@ -6,6 +6,7 @@
 #include <core/client.hpp>
 #include <core/types.hpp>
 
+#include <cstdint>
 #include <memory>
 #include <future>
 #include <chrono>

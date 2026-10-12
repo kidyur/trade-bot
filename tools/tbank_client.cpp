@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <cstdint>
 
 #include "core/client.hpp"
 #include "core/imarket.hpp"
@@ -105,13 +106,13 @@ Config loadConfig()
 }
 
 
-long long parseLots(
+std::int64_t parseLots(
     const std::string& value
 )
 {
     std::size_t parsed = 0;
 
-    long long result;
+    std::int64_t result;
 
     try {
         result =
@@ -303,7 +304,7 @@ void handleBuy(
     OrderResult result;
 
     if (option == "--lots") {
-        const long long lots =
+        const std::int64_t lots =
             parseLots(value);
 
         std::cerr
@@ -374,7 +375,7 @@ void handleSell(
     OrderResult result;
 
     if (option == "--lots") {
-        const long long lots =
+        const std::int64_t lots =
             parseLots(value);
 
         std::cerr

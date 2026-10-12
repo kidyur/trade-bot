@@ -8,6 +8,7 @@
 #include <core/trading_strategy.hpp>
 #include <core/types.hpp>
 
+#include <cstdint>
 #include <chrono>
 #include <condition_variable>
 #include <memory>
@@ -52,7 +53,7 @@ public:
         (
             const Client& client,
             const InstrumentInfo& instrument,
-            long long lots,
+            std::int64_t lots,
             double limitPrice
         ),
         (override)
@@ -64,7 +65,7 @@ public:
         (
             const Client& client,
             const InstrumentInfo& instrument,
-            long long lots,
+            std::int64_t lots,
             double limitPrice
         ),
         (override)
@@ -164,7 +165,7 @@ inline InstrumentInfo makeInstrument()
 
 inline StrategyAdvice makeAdvice(
     OrderType orderType,
-    long long lotsToExecute
+    std::int64_t lotsToExecute
 )
 {
     StrategyAdvice advice;
@@ -177,8 +178,8 @@ inline StrategyAdvice makeAdvice(
 
 inline OrderResult makeOrderResult(
     std::string orderId,
-    long long lotsRequested,
-    long long lotsExecuted
+    std::int64_t lotsRequested,
+    std::int64_t lotsExecuted
 )
 {
     OrderResult result;

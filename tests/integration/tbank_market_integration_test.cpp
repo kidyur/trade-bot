@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <cmath>
 #include <cstdlib>
 #include <memory>
@@ -168,7 +169,7 @@ TEST_F(
 )
 {
     EXPECT_NO_THROW({
-        const long long lots = client_->info("SBER");
+        const std::int64_t lots = client_->info("SBER");
         static_cast<void>(lots);
     });
 }

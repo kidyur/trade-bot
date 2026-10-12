@@ -6,7 +6,7 @@
 #include <vector>
 #include <chrono>
 #include <core/types.hpp>
-
+#include <cstdint>
 
 class Client;
 
@@ -36,14 +36,14 @@ protected:
     virtual OrderResult buy(
         const Client& client,
         const InstrumentInfo& instrument,
-        long long lots,
+        std::int64_t lots,
         double limitPrice
     ) = 0;
 
     virtual OrderResult sell(
         const Client& client,
         const InstrumentInfo& instrument,
-        long long lots,
+        std::int64_t lots,
         double limitPrice
     ) = 0;
 

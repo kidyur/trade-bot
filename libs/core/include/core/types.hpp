@@ -7,6 +7,7 @@
 
 #include <string>
 #include <unordered_map>
+#include <cstdint>
 
 enum class OrderType {
     Buy = 0,
@@ -20,8 +21,8 @@ struct StrategyAdvice {
 };
 
 struct AccountPosition {
-    long long lots = 0;
-    long long quantity = 0;
+    std::int64_t lots = 0;
+    std::int64_t quantity = 0;
 
     double currentPrice = 0.0;
     double value = 0.0;
@@ -35,7 +36,7 @@ struct AccountInfo {
 };
 
 struct BuyRequest {
-    long long lots;
+    std::int64_t lots;
     double limitPrice;
 };
 
@@ -56,8 +57,8 @@ struct InstrumentInfo {
 struct OrderResult {
     std::string orderId = "";
     std::string executionStatus = "";
-    long long lotsRequested = 0;
-    long long lotsExecuted = 0;
+    std::int64_t lotsRequested = 0;
+    std::int64_t lotsExecuted = 0;
 };
 
 enum class CandleInterval {
@@ -74,7 +75,7 @@ struct Candle {
     double low;
     double close;
 
-    long long volume;
+    std::int64_t volume;
 
     std::chrono::system_clock::time_point time;
 };

@@ -1,6 +1,7 @@
 
 #include <stdexcept>
 #include <utility>
+#include <cstdint>
 
 #include <core/client.hpp>
 
@@ -8,7 +9,7 @@
 // TODO: buyLots and buyOnCash are duplicates of each other
 OrderResult Client::buyLots(
     const std::string& ticker,
-    long long lots
+    std::int64_t lots
 ) const
 {
     if (lots <= 0) {
@@ -81,8 +82,8 @@ OrderResult Client::buyForBudget(
     const double lotPrice =
         instrument.bestAsk * instrument.lotSize;
 
-    const long long lots =
-        static_cast<long long>(
+    const std::int64_t lots =
+        static_cast<std::int64_t>(
             maxBudget / lotPrice
         );
 
@@ -102,7 +103,7 @@ OrderResult Client::buyForBudget(
 
 OrderResult Client::sellLots(
     const std::string& ticker,
-    long long lots
+    std::int64_t lots
 ) const
 {
     if (lots <= 0) {
@@ -157,8 +158,8 @@ OrderResult Client::sellForBudget(
     const double lotPrice =
         instrument.bestBid * instrument.lotSize;
 
-    const long long lots =
-        static_cast<long long>(
+    const std::int64_t lots =
+        static_cast<std::int64_t>(
             maxBudget / lotPrice
         );
 
@@ -181,7 +182,7 @@ AccountInfo Client::info() const
     return market_->getAccountInfo(*this);
 }
 
-long long Client::info(
+std::int64_t Client::info(
     const std::string& ticker
 ) const
 {

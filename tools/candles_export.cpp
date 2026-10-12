@@ -4,6 +4,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <cstdint>
 
 #include "core/client.hpp"
 #include "utils/pandas_bridge.hpp"
@@ -17,7 +18,7 @@ std::chrono::system_clock::duration parseRange(
         throw std::invalid_argument("invalid range");
     }
 
-    const long long count =
+    const std::int64_t count =
         std::stoll(value.substr(0, value.size() - 1));
 
     const char unit = value.back();

@@ -6,6 +6,8 @@
 #include <vector>
 #include <chrono>
 #include <memory>
+#include <cstdint>
+
 #include <grpcpp/grpcpp.h>
 #include <core/types.hpp>
 #include <core/imarket.hpp>
@@ -41,14 +43,14 @@ protected:
     OrderResult buy(
         const Client& client,
         const InstrumentInfo& instrument,
-        long long lots,
+        std::int64_t lots,
         double limitPrice) override;
 
 
     OrderResult sell(
         const Client& client,
         const InstrumentInfo& instrument,
-        long long lots,
+        std::int64_t lots,
         double limitPrice) override;
 
     AccountInfo getAccountInfo(

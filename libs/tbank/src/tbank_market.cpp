@@ -536,7 +536,7 @@ std::vector<Candle> TBankMarket::getCandles(
 OrderResult TBankMarket::buy(
     const Client& client,
     const InstrumentInfo& instrument,
-    long long lots,
+    std::int64_t lots,
     double limitPrice
 )
 {
@@ -768,7 +768,7 @@ std::string TBankMarket::uuidV4()
 OrderResult TBankMarket::sell(
     const Client& client,
     const InstrumentInfo& instrument,
-    long long lots,
+    std::int64_t lots,
     double limitPrice
 )
 {
@@ -1015,7 +1015,7 @@ AccountInfo TBankMarket::getAccountInfo(
         
         const std::string& ticker = instrument.ticker();
 
-        const long long lotSize =
+        const std::int64_t lotSize =
             instrument.lot();
 
         if (lotSize <= 0) {
@@ -1028,7 +1028,7 @@ AccountInfo TBankMarket::getAccountInfo(
         AccountPosition accountPosition;
 
         accountPosition.quantity =
-            static_cast<long long>(
+            static_cast<std::int64_t>(
                 std::llround(quantity)
             );
 
