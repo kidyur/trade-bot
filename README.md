@@ -1,102 +1,124 @@
-# Trade Bot
+# Trade
 
-Trade Bot is a C++20 project for interacting with the T-Bank Invest API over gRPC.  
-It provides reusable market/account abstractions together with command-line tools for trading and historical market data export.  
-The project currently supports instrument lookup, account information, buy/sell orders, and candle retrieval.
+C++20 framework-application for building and running algorithmic trading strategies.
 
-## Installation
+The project is currently under active development.
 
-### 1. Install system dependencies
+## Current functionality
 
-Ubuntu/Debian:
+- T-Bank Invest integration
+- market data access
+- broker account profiles
+- trading sessions
+- pluggable trading strategies
+- local session configuration
+- encrypted storage for broker credentials
+- unit and integration tests
+
+## Build
+
+### Requirements
+
+- C++20 compiler
+- CMake 3.22+
+- gRPC
+- Protobuf
+- OpenSSL
+- GoogleTest for tests
+
+### Configure and build
 
 ```bash
-sudo apt update
-
-sudo apt install \
-    build-essential \
-    cmake \
-    libprotobuf-dev \
-    protobuf-compiler \
-    protobuf-compiler-grpc \
-    libgrpc++-dev
+cmake -S . -B build/debug
+cmake --build build/debug -j
 ```
 
-### 2. Clone the project
+Run the application from the generated build directory according to the
+executable target configured in the root `CMakeLists.txt`.
+
+## Tests
+
+Run all enabled tests:
 
 ```bash
-git clone <repository-url>
-cd trade
+ctest --test-dir build/debug --output-on-failure
 ```
 
-### 3. Configure the build
+T-Bank integration tests require explicit configuration and real API
+credentials. They must not submit real trading orders.
 
-```bash
-cmake \
-    -S . \
-    -B build/release \
-    -DCMAKE_BUILD_TYPE=Release
+## Architecture
+
+```text
+Market Data
+    |
+    |  accountInfo(acc) or getCandles(timeFrom, timeTo);
+    v
+TradingStrategy
+    |
+    |  struct StrategyAdvice;
+    v
+Client
+    |
+    |  buy() or sell();
+    v
+IMarket
+    |
+    |  buy(lots) or sell(lots);
+    v
+ImplMarket
+    |
+    |  post(...);
+    v
+Broker's API
 ```
 
-### 4. Build
+Main responsibilities:
 
-```bash
-cmake --build build/debug 
+- `TradingStrategy` decides what action should be taken.
+- `Client` executes strategy decisions through `IMarket`.
+- `Engine` manages trading sessions.
+- `SessionRegistry` manages session definitions and their state.
+- `AccountRegistry` manages broker accounts and clients.
+- `ConfigManager` reads and writes local configuration.
+- `EncryptionManager` handles encrypted credential storage.
+- `ConsoleInterface` contains terminal UI logic.
+
+External API types should not leak into `core`. Broker-specific protobuf and
+gRPC code belongs inside broker adapters.
+
+## Project structure
+
+```text
+trade/
+├── libs/
+│   ├── core/         # Client-server interfaces, management
+│   ├── strategies/   # For user strategies
+│   ├── interact/     # Everything about terminal UI/UX
+│   ├── tbank/        # T-API IMarket implementation
+│   └── utils/        # mostly for tools
+├── tests/
+│   ├── unit/
+│   └── integration/
+├── config/           # tokens and session configurations
+└── tools/            # useful for creating your own strategies tools
 ```
 
-### 5. Configure T-Bank credentials
+## Configuration
 
-```bash
-export TBANK_READ_TOKEN="..."
-export TBANK_TRADING_TOKEN="..."
-export TBANK_ACCOUNT_ID="..."
-```
+Broker credentials are stored locally in encrypted form.
 
+Trading session templates are stored separately from secrets.
 
-## `tbank_client`
+## Notes for developers
 
-`tbank_client` is the command-line interface for account information and trading operations.
+Keep broker-specific code isolated behind `IMarket`.
 
-### Account information
+Prefer public library headers such as:
 
-```bash
-./build/debug/tools/tbank_client info
-```
-
-Displays:
-
-- portfolio value;
-- available cash;
-- current positions;
-- position quantity and lot count;
-- current price and position value.
-
-### Buy by lot count
-
-```bash
-./build/debug/tools/tbank_client buy LQDT --lots 1
-```
-
-### Sell by cash value
-
-```bash
-./build/debug/tools/tbank_client sell LQDT --cash 100
-```
-
-
-## `candles_export`
-
-`candles_export` downloads historical candles from T-Bank Invest and exports them to CSV.
-
-The arguments specify:
-
-```bash
-candles_export <ticker> <history> <interval>
-```
-
-Example:
-
-```bash
-./build/debug/tools/candles_export LQDT 3h 1m
+```cpp
+#include <core/client.hpp>
+#include <core/imarket.hpp>
+#include <tbank/tbank_market.hpp>
 ```
 
