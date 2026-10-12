@@ -2,6 +2,7 @@ include(FetchContent)
 
 add_subdirectory(unit)
 add_subdirectory(mocks)
+add_subdirectory(integration)
 
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 
