@@ -16,7 +16,7 @@ enum class OrderType {
 
 struct StrategyAdvice {
     OrderType orderType = OrderType::Buy;
-    int lotsToExecute = 0;
+    std::int32_t lotsToExecute = 0;
     std::string ticker = "";
 };
 
@@ -47,7 +47,7 @@ struct InstrumentInfo {
     std::string figi;
     std::string classCode;
     std::string currency;
-    int lotSize = 0;
+    std::int32_t lotSize = 0;
 
     double lastPrice = 0.0;
     double bestBid = 0.0;

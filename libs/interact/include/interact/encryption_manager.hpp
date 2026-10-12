@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <cstdint>
 
 class EncryptionManager {
 public:
@@ -35,7 +36,7 @@ public:
 
 private:
     static constexpr std::string_view MAGIC = "TRADEAC1";
-    static constexpr int PBKDF2_ITERATIONS = 300000;
+    static constexpr std::int32_t PBKDF2_ITERATIONS = 300000;
 
     static constexpr std::size_t SALT_SIZE = 16;
     static constexpr std::size_t IV_SIZE = 12;

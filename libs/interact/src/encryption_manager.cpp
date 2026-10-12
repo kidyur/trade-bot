@@ -8,6 +8,7 @@
 #include <climits>
 #include <fstream>
 #include <iterator>
+#include <cstdint>
 #include <memory>
 #include <stdexcept>
 
@@ -89,7 +90,7 @@ EncryptionManager::deriveKey(
 {
     std::array<unsigned char, KEY_SIZE> key{};
 
-    const int result = PKCS5_PBKDF2_HMAC(
+    const std::int32_t result = PKCS5_PBKDF2_HMAC(
         password.data(),
         static_cast<int>(password.size()),
         salt.data(),
@@ -171,8 +172,8 @@ EncryptionManager::ByteVector EncryptionManager::encrypt(
     }
 
     ByteVector ciphertext(plaintext.size() + 16);
-    int written = 0;
-    int total = 0;
+    std::int32_t written = 0;
+    std::int32_t total = 0;
 
     if (EVP_EncryptUpdate(
             context.get(),
@@ -317,8 +318,8 @@ std::string EncryptionManager::decrypt(
     }
 
     ByteVector plaintext(ciphertextSize + 16);
-    int written = 0;
-    int total = 0;
+    std::int32_t written = 0;
+    std::int32_t total = 0;
 
     if (EVP_DecryptUpdate(
             context.get(),
@@ -345,7 +346,7 @@ std::string EncryptionManager::decrypt(
         );
     }
 
-    const int finalResult = EVP_DecryptFinal_ex(
+    const std::int32_t finalResult = EVP_DecryptFinal_ex(
         context.get(),
         plaintext.data() + total,
         &written

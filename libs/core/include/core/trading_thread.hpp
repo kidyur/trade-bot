@@ -19,7 +19,7 @@ public:
         std::shared_ptr<TradingStrategy> strg,
         std::shared_ptr<Client> client,
         const std::string& ticker,
-        const int intervalSec
+        const std::int32_t intervalSec
     );
 
     ~TradingThread() { stop(); }
@@ -31,31 +31,31 @@ public:
 
     void resume();
 
-    int getTimeLiving() const {
+    std::int32_t getTimeLiving() const {
         using namespace std::chrono;
         return duration_cast<seconds>(steady_clock::now() - birthTime_).count();
     };
-    int getTimeRunning() const { return runningTimeSeconds_.load(); }
-    int getLotsExecuted() const { return lotsExecuted_.load(); }
-    int getProfitPercentage() const { return 0; }; 
-    long long getProfitRub() const { return 0; };
+    std::int32_t getTimeRunning() const { return runningTimeSeconds_.load(); }
+    std::int32_t getLotsExecuted() const { return lotsExecuted_.load(); }
+    std::int32_t getProfitPercentage() const { return 0; }; 
+    std::int64_t getProfitRub() const { return 0; };
 
 private:
     std::chrono::steady_clock::time_point birthTime_ =
         std::chrono::steady_clock::now();
-    std::atomic<int> runningTimeSeconds_{0};
-    std::atomic<int> lotsExecuted_{0};
+    std::atomic<std::int32_t> runningTimeSeconds_{0};
+    std::atomic<std::int32_t> lotsExecuted_{0};
     std::shared_ptr<TradingStrategy> strg_;
     std::shared_ptr<Client> client_;
     std::thread thread_;
     std::string ticker_;
     std::atomic<bool> isRunning_ = false;
-    int intervalSec_ = TradingThread::INTERVAL_UNSET;  
+    std::int32_t intervalSec_ = TradingThread::INTERVAL_UNSET;  
 
-    void loopSeconds_(const int seconds);
+    void loopSeconds_(const std::int32_t seconds);
 
 public:
-    const static int INTERVAL_UNSET = -1;
+    const static std::int32_t INTERVAL_UNSET = -1;
 };
 
 #endif

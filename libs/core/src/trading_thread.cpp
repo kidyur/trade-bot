@@ -1,10 +1,12 @@
 #include <core/trading_thread.hpp>
 
+#include <cstdint>
+
 TradingThread::TradingThread(
     std::shared_ptr<TradingStrategy> strg,
     std::shared_ptr<Client> client,
     const std::string& ticker,
-    const int intervalSec
+    const std::int32_t intervalSec
 ) 
 : client_(std::move(client))
 , strg_(std::move(strg))
@@ -37,7 +39,7 @@ void TradingThread::resume()
 }
 
 
-void TradingThread::loopSeconds_(const int seconds) {
+void TradingThread::loopSeconds_(const std::int32_t seconds) {
     while (isRunning_) {
         StrategyAdvice advice = strg_->getAdvice(client_, ticker_); 
         OrderResult result = client_->listenToAdvice(advice);

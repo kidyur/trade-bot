@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <cstdint>
 
 class ConsoleInterface {
 public:
@@ -16,7 +17,7 @@ public:
         SessionRegistry& sessions
     );
 
-    int run();
+    std::int32_t run();
 
 private:
     struct StartupStats {
@@ -78,7 +79,7 @@ private:
         std::string_view prompt
     );
 
-    static int readPositiveInt(
+    static std::int32_t readPositiveInt(
         std::string_view prompt
     );
 

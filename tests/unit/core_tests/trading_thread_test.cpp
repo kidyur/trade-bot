@@ -8,6 +8,7 @@
 #include <chrono>
 #include <memory>
 #include <stdexcept>
+#include <cstdint>
 #include <thread>
 
 
@@ -182,7 +183,7 @@ TEST_F(TradingThreadTest, RunningTimeStopsGrowingAfterStop)
     const bool called = strategy->waitForCalls(1, 500ms);
     thread.stop();
 
-    const int runningTime = thread.getTimeRunning();
+    const std::int32_t runningTime = thread.getTimeRunning();
     std::this_thread::sleep_for(100ms);
 
     EXPECT_TRUE(called);

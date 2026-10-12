@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <unordered_map>
 #include <string>
+#include <cstdint>
 #include <thread>
 
 
@@ -15,7 +16,7 @@ void Engine::start(
     std::shared_ptr<TradingStrategy> strategy, 
     const std::string& ticker,
     std::shared_ptr<Client> client,
-    const int intervalSec)
+    const std::int32_t intervalSec)
 {
     if (strgName.size() == 0) 
         throw std::invalid_argument("strategy's name must be non-empty");

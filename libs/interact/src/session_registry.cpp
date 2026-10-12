@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <utility>
+#include <cstdint>
 
 SessionRegistry::SessionRegistry(
     Engine& engine,
@@ -144,7 +145,7 @@ std::size_t SessionRegistry::load()
             continue;
         }
 
-        int intervalSec = 0;
+        std::int32_t intervalSec = 0;
 
         try {
             std::size_t pos = 0;
@@ -194,7 +195,7 @@ void SessionRegistry::add(
     std::string accountName,
     StrategyKind strategy,
     std::string ticker,
-    int intervalSec,
+    std::int32_t intervalSec,
     bool persist
 )
 {

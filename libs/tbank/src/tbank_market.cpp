@@ -735,15 +735,15 @@ std::string TBankMarket::uuidV4()
         '0'
     );
 
-    const int dashPositions[] = {
+    const std::int32_t dashPositions[] = {
         8, 13, 18, 23
     };
 
-    for (int pos : dashPositions) {
+    for (std::int32_t pos : dashPositions) {
         result[pos] = '-';
     }
 
-    int position = 35;
+    std::int32_t position = 35;
 
     auto write = [&](std::uint64_t value) {
         for (int i = 0; i < 16; ++i) {

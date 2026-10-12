@@ -7,6 +7,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <utility>
+#include <cstdint>
 
 namespace {
 
@@ -161,7 +162,7 @@ std::string ConsoleInterface::readSecret(
     return value;
 }
 
-int ConsoleInterface::readPositiveInt(
+std::int32_t ConsoleInterface::readPositiveInt(
     std::string_view prompt
 )
 {
@@ -170,7 +171,7 @@ int ConsoleInterface::readPositiveInt(
 
         try {
             std::size_t pos = 0;
-            const int value = std::stoi(text, &pos);
+            const std::int32_t value = std::stoi(text, &pos);
 
             if (pos == text.size() && value > 0) {
                 return value;
@@ -532,7 +533,7 @@ void ConsoleInterface::addSession()
     const std::string ticker =
         readNonEmpty("Ticker: ");
 
-    const int intervalSec =
+    const std::int32_t intervalSec =
         readPositiveInt("Interval, seconds: ");
 
     const bool persist =
@@ -777,7 +778,7 @@ void ConsoleInterface::sessionsScreen()
     }
 }
 
-int ConsoleInterface::run()
+std::int32_t ConsoleInterface::run()
 {
     initialize();
 

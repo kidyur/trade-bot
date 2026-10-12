@@ -4,6 +4,7 @@
 #include <core/trading_strategy.hpp>
 #include <core/trading_thread.hpp>
 #include <memory>
+#include <cstdint>
 #include <unordered_map>
 
 
@@ -19,7 +20,7 @@ public:
         std::shared_ptr<TradingStrategy> strategy, 
         const std::string& ticker,
         std::shared_ptr<Client> client,
-        const int intervalSec
+        const std::int32_t intervalSec
     );
 
     void kill(const std::string& strgName);

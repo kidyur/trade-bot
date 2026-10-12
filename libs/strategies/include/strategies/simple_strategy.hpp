@@ -4,7 +4,9 @@
 #include <core/trading_strategy.hpp>
 #include <core/client.hpp>
 #include <core/types.hpp>
+
 #include <memory>
+#include <cstdint>
 
 
 
@@ -15,7 +17,7 @@ public:
 
     StrategyAdvice getAdvice(const std::shared_ptr<Client> client, const std::string& ticker) override;
 private:
-    int orderCounter_ = 0;
+    std::int32_t orderCounter_ = 0;
 };
 
 

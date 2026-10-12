@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <cstdint>
 #include <vector>
 
 enum class StrategyKind {
@@ -32,7 +33,7 @@ struct TradingSession {
     std::string accountName;
     StrategyKind strategy;
     std::string ticker;
-    int intervalSec = 0;
+    std::int32_t intervalSec = 0;
     SessionState state = SessionState::Stopped;
     bool registeredInEngine = false;
     bool persisted = false;
@@ -56,7 +57,7 @@ public:
         std::string accountName,
         StrategyKind strategy,
         std::string ticker,
-        int intervalSec,
+        std::int32_t intervalSec,
         bool persist
     );
 
