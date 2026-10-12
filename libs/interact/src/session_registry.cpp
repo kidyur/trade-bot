@@ -15,7 +15,7 @@ SessionRegistry::SessionRegistry(
 )
     : engine_(engine)
     , accounts_(accounts)
-    , config_(config)
+    , configManager_(config)
     , path_(std::move(path))
 {
 }
@@ -104,28 +104,28 @@ IniFile SessionRegistry::persistedIni() const
 
 void SessionRegistry::savePersisted() const
 {
-    config_.save(path_, persistedIni());
+    configManager_.save(path_, persistedIni());
 }
 
 std::size_t SessionRegistry::load()
 {
-    const IniFile ini = config_.load(path_);
+    const IniFile ini = configManager_.load(path_);
 
     std::size_t loaded = 0;
     bool pruned = false;
 
     for (const auto& section : ini) {
         const auto accountName =
-            config_.value(section, "ACCOUNT");
+            configManager_.value(section, "ACCOUNT");
 
         const auto strategyText =
-            config_.value(section, "STRATEGY");
+            configManager_.value(section, "STRATEGY");
 
         const auto ticker =
-            config_.value(section, "TICKER");
+            configManager_.value(section, "TICKER");
 
         const auto intervalText =
-            config_.value(section, "INTERVAL_SEC");
+            configManager_.value(section, "INTERVAL_SEC");
 
         if (!accountName || !strategyText ||
             !ticker || !intervalText) {

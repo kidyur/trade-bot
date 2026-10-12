@@ -70,11 +70,13 @@ std::string trim(std::string value)
 
 ConsoleInterface::ConsoleInterface(
     AccountRegistry& accounts,
-    SessionRegistry& sessions
+    SessionRegistry& sessions,
+    ConfigManager& manager
 )
     : accounts_(accounts)
     , sessions_(sessions)
-{
+    , configManager_(manager) 
+{ 
 }
 
 void ConsoleInterface::clearScreen()
@@ -232,28 +234,31 @@ std::string ConsoleInterface::brokerName(Broker broker)
 
 void ConsoleInterface::initialize()
 {
-    if (accounts_.hasStorageFile()) {
-        while (true) {
-            clearScreen();
+    while (configManager_.storageExists()) {
+        clearScreen();
 
-            std::string password =
-                readSecret("Credentials password: ");
+        std::string password = readSecret("Credentials password: ");
 
-            try {
-                startupStats_.accounts =
-                    accounts_.load(password);
+        try {
+            startupStats_.accounts =
+                accounts_.load(password);
 
-                EncryptionManager::wipe(password);
-                break;
-            } catch (const std::runtime_error&) {
-                EncryptionManager::wipe(password);
+            EncryptionManager::wipe(password);
+            break;
+        } catch (const std::runtime_error&) {
+            EncryptionManager::wipe(password);
 
-                std::cout
-                    << "\nWrong password or corrupted "
-                    << "credentials file.\n";
+            std::cout
+                << "\nWrong password or corrupted credentials file.\n"
+                << '\n'
+                << "Hint: enter DELETE to delete your credentials file\n"
+                << "or just press Enter to try log in again\n";
 
-                waitForEnter();
-            }
+            std::string userChoice = readLine("> ");
+
+            if (userChoice == "DELETE") {
+                configManager_.removeStorage();
+            } 
         }
     }
 
@@ -395,7 +400,7 @@ ConsoleInterface::chooseStrategy() const
 
 void ConsoleInterface::ensureAccountStoragePassword()
 {
-    if (accounts_.hasStoragePassword()) {
+    if (configManager_.hasStoragePassword()) {
         return;
     }
 
@@ -407,7 +412,7 @@ void ConsoleInterface::ensureAccountStoragePassword()
             readSecret("Repeat credentials password: ");
 
         if (first == second) {
-            accounts_.setStoragePassword(std::move(first));
+            configManager_.setStoragePassword(std::move(first));
             EncryptionManager::wipe(second);
             return;
         }

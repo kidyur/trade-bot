@@ -12,32 +12,13 @@ AccountRegistry::AccountRegistry(
     EncryptionManager& encryption,
     std::filesystem::path path
 )
-    : config_(config)
+    : configManager_(config)
     , encryption_(encryption)
     , path_(std::move(path))
 {
 }
 
-AccountRegistry::~AccountRegistry()
-{
-    EncryptionManager::wipe(storagePassword_);
-}
 
-bool AccountRegistry::hasStorageFile() const
-{
-    return std::filesystem::exists(path_);
-}
-
-bool AccountRegistry::hasStoragePassword() const
-{
-    return !storagePassword_.empty();
-}
-
-void AccountRegistry::setStoragePassword(std::string password)
-{
-    EncryptionManager::wipe(storagePassword_);
-    storagePassword_ = std::move(password);
-}
 
 std::string AccountRegistry::brokerConfigName(Broker broker)
 {
@@ -113,17 +94,15 @@ IniFile AccountRegistry::persistedIni() const
 
 void AccountRegistry::savePersisted() const
 {
-    if (storagePassword_.empty()) {
+    if (configManager_.hasStoragePassword() == false) {
         throw std::runtime_error(
             "credentials storage password is not configured"
         );
     }
 
-    std::string plaintext =
-        config_.serialize(persistedIni());
+    std::string plaintext = configManager_.serialize(persistedIni());
 
-    const auto encrypted =
-        encryption_.encrypt(plaintext, storagePassword_);
+    const auto encrypted = encryption_.encrypt(plaintext, configManager_.storagePassword_);
 
     EncryptionManager::wipe(plaintext);
 
@@ -136,16 +115,16 @@ std::size_t AccountRegistry::loadFromIni(const IniFile& ini)
 
     for (const auto& section : ini) {
         const auto brokerText =
-            config_.value(section, "BROKER");
+            configManager_.value(section, "BROKER");
 
         const auto accountId =
-            config_.value(section, "ID");
+            configManager_.value(section, "ID");
 
         const auto readToken =
-            config_.value(section, "READ_TOKEN");
+            configManager_.value(section, "READ_TOKEN");
 
         const auto tradingToken =
-            config_.value(section, "TRADING_TOKEN");
+            configManager_.value(section, "TRADING_TOKEN");
 
         if (!brokerText || !accountId ||
             !readToken || !tradingToken) {
@@ -188,7 +167,7 @@ std::size_t AccountRegistry::loadFromIni(const IniFile& ini)
 
 std::size_t AccountRegistry::load(const std::string& password)
 {
-    if (!hasStorageFile()) {
+    if (!configManager_.storageExists()) {
         return 0;
     }
 
@@ -197,13 +176,13 @@ std::size_t AccountRegistry::load(const std::string& password)
     std::string plaintext =
         encryption_.decrypt(encrypted, password);
 
-    const IniFile ini = config_.parse(plaintext);
+    const IniFile ini = configManager_.parse(plaintext);
 
     EncryptionManager::wipe(plaintext);
 
     const std::size_t loaded = loadFromIni(ini);
 
-    setStoragePassword(password);
+    configManager_.setStoragePassword(std::string(password));
 
     return loaded;
 }

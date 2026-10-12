@@ -89,7 +89,7 @@ public:
 private:
     Engine& engine_;
     AccountRegistry& accounts_;
-    ConfigManager& config_;
+    ConfigManager& configManager_;
     std::filesystem::path path_;
     std::vector<TradingSession> sessions_;
 

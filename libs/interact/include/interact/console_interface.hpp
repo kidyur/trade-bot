@@ -13,8 +13,9 @@
 class ConsoleInterface {
 public:
     ConsoleInterface(
-        AccountRegistry& accounts,
-        SessionRegistry& sessions
+        AccountRegistry&,
+        SessionRegistry&,
+        ConfigManager& 
     );
 
     std::int32_t run();
@@ -25,6 +26,7 @@ private:
         std::size_t sessions = 0;
     };
 
+    ConfigManager& configManager_;
     AccountRegistry& accounts_;
     SessionRegistry& sessions_;
 

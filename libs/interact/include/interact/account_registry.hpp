@@ -38,14 +38,6 @@ public:
         std::filesystem::path path
     );
 
-    ~AccountRegistry();
-
-    bool hasStorageFile() const;
-
-    bool hasStoragePassword() const;
-
-    void setStoragePassword(std::string password);
-
     std::size_t load(const std::string& password);
 
     void add(
@@ -64,11 +56,10 @@ public:
     const std::map<std::string, AccountProfile>& all() const;
 
 private:
-    ConfigManager& config_;
+    ConfigManager& configManager_;
     EncryptionManager& encryption_;
     std::filesystem::path path_;
     std::map<std::string, AccountProfile> accounts_;
-    std::string storagePassword_;
 
     static std::string brokerConfigName(Broker broker);
 

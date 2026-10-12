@@ -6,15 +6,20 @@
 
 #include <core/engine.hpp>
 
+#include <stdlib.h>
+#include <filesystem>
+#include <string>
+
 int main()
 {
-    ConfigManager config;
+    const std::filesystem::path configDir = std::string(std::getenv("HOME")) + "/.tradecfg/";
+    ConfigManager config(configDir);
     EncryptionManager encryption;
 
     AccountRegistry accounts(
         config,
         encryption,
-        "config/accounts.enc"
+        configDir.string() + "accounts.enc"
     );
 
     Engine& engine = Engine::getInstance();
@@ -23,12 +28,13 @@ int main()
         engine,
         accounts,
         config,
-        "config/sessions.ini"
+        configDir.string() + "sessions.ini"
     );
 
     ConsoleInterface console(
         accounts,
-        sessions
+        sessions,
+        config
     );
 
     return console.run();

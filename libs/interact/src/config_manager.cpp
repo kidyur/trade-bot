@@ -1,10 +1,12 @@
 #include <interact/config_manager.hpp>
+#include <interact/encryption_manager.hpp>
 
 #include <cctype>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
+#include <filesystem>
 
 std::string ConfigManager::trim(std::string value)
 {
@@ -22,6 +24,32 @@ std::string ConfigManager::trim(std::string value)
 
     return value;
 }
+
+bool ConfigManager::hasStoragePassword() const
+{
+    return !storagePassword_.empty();
+}
+
+void ConfigManager::setStoragePassword(std::string&& password)
+{
+    EncryptionManager::wipe(storagePassword_);
+    storagePassword_ = std::move(password);
+}
+
+void ConfigManager::removeStorage() 
+{
+    const bool removed = std::filesystem::remove_all(storageDir_);
+
+    if (removed == false) 
+        throw std::runtime_error("storage path does not exist");
+}
+
+
+bool ConfigManager::storageExists() const 
+{
+    return std::filesystem::exists(storageDir_);
+}
+
 
 std::string ConfigManager::stripQuotes(std::string value)
 {
