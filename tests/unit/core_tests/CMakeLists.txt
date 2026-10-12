@@ -13,5 +13,10 @@ target_link_libraries(
         GTest::gmock
 )
 
+target_include_directories(core_unit_tests
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../include
+)
+
 include(GoogleTest)
 gtest_discover_tests(core_unit_tests)
