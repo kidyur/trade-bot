@@ -5,10 +5,13 @@
 #include <stdexcept>
 #include <string>
 #include <cstdint>
+#include <vector>
 
 #include "core/client.hpp"
 #include "utils/pandas_bridge.hpp"
 #include "tbank/tbank_market.hpp"
+
+namespace {
 
 std::chrono::system_clock::duration parseRange(
     const std::string& value
@@ -57,6 +60,47 @@ CandleInterval parseInterval(
         return CandleInterval::Minute15;
     }
 
+    if (value == "1h") {
+        return CandleInterval::Hour1;
+    }
+
+    if (value == "1d") {
+        return CandleInterval::Day1;
+    }
+
+    throw std::invalid_argument(
+        "unsupported candle interval"
+    );
+}
+
+
+/*
+ * T-Invest API limits the length of a single GetCandles
+ * request. Fetching a longer period requires splitting
+ * it into chunks and merging the result.
+ *
+ * Limits (see T-Invest API docs):
+ *   1m / 5m / 15m  -> up to 1 day
+ *   1h             -> up to 1 week
+ *   1d             -> up to 1 year
+ */
+std::chrono::hours maxChunkPerRequest(
+    CandleInterval interval
+)
+{
+    switch (interval) {
+        case CandleInterval::Minute1:
+        case CandleInterval::Minute5:
+        case CandleInterval::Minute15:
+            return std::chrono::hours(24);
+
+        case CandleInterval::Hour1:
+            return std::chrono::hours(24 * 7);
+
+        case CandleInterval::Day1:
+            return std::chrono::hours(24 * 365);
+    }
+
     throw std::invalid_argument(
         "unsupported candle interval"
     );
@@ -88,21 +132,77 @@ TBankMarket createMarket(
 }
 
 
+std::vector<Candle> fetchCandles(
+    TBankMarket& market,
+    const InstrumentInfo& instrument,
+    std::chrono::system_clock::time_point from,
+    std::chrono::system_clock::time_point to,
+    CandleInterval interval
+)
+{
+    const auto chunk = maxChunkPerRequest(interval);
+
+    std::vector<Candle> result;
+
+    auto cursor = from;
+    std::size_t requestNumber = 0;
+
+    while (cursor < to) {
+        auto chunkEnd = cursor + chunk;
+
+        if (chunkEnd > to) {
+            chunkEnd = to;
+        }
+
+        ++requestNumber;
+
+        std::cerr
+            << "Request " << requestNumber
+            << ": fetching candles... "
+            << std::flush;
+
+        const auto part =
+            market.getCandles(
+                instrument,
+                cursor,
+                chunkEnd,
+                interval
+            );
+
+        std::cerr
+            << part.size()
+            << " candle(s)\n";
+
+        result.insert(
+            result.end(),
+            part.begin(),
+            part.end()
+        );
+
+        cursor = chunkEnd;
+    }
+
+    return result;
+}
+
+} // namespace
+
+
 int main(int argc, char** argv)
 {
     if (argc != 5) {
         std::cerr
             << "Name:\n"
-            << "  " << "candles_export - export the market data to .csv\n\n" 
+            << "  " << "candles_export - export the market data to .csv\n\n"
             << "Usage:\n"
             << "  " << argv[0] << " <ticker> <range> <interval> <broker>\n\n"
-            << "  " << "<ticker>    - Instrument's name (e.g. LQDT)\n"
-            << "  " << "<range>     - Scale interval ('1m', '5m', '15m')\n"
-            << "  " << "<interval>  - Interval, format: 'NU'\n"
-            << "  " << "              N - number, U - unit ('m', 'h' or 'd')\n"
+            << "  " << "<ticker>    - Instrument's name (e.g. SBER)\n"
+            << "  " << "<range>     - How far back, format: 'NU'\n"
+            << "  " << "              N - number, U - unit ('m', 'h' or 'd'), e.g. '30d'\n"
+            << "  " << "<interval>  - Candle interval: '1m', '5m', '15m', '1h', '1d'\n"
             << "  " << "<broker>    - Supported: 'tinvest'\n\n"
             << "Example:\n"
-            << "  " << argv[0] << " LQDT 3h 1m tinvest\n";
+            << "  " << argv[0] << " SBER 30d 1m tinvest\n";
 
         return 1;
     }
@@ -128,7 +228,8 @@ int main(int argc, char** argv)
             parseInterval(intervalString);
 
         const auto candles =
-            market.getCandles(
+            fetchCandles(
+                market,
                 instrument,
                 from,
                 to,
