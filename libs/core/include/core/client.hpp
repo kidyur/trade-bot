@@ -29,6 +29,13 @@ public:
 
     OrderResult listenToAdvice(const StrategyAdvice&) const;
 
+    std::vector<Candle> getCandles(
+        const std::string& ticker,
+        std::chrono::system_clock::time_point from,
+        std::chrono::system_clock::time_point to,
+        CandleInterval interval
+    ) const;
+
     AccountInfo info() const;
 
     std::int64_t info(const std::string& ticker) const;

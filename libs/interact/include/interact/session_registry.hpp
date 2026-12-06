@@ -16,6 +16,7 @@
 
 enum class StrategyKind {
     Simple,
+    Ml,
 };
 
 enum class SessionState {

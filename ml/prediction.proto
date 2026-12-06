@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package tradebot.ml;
+
+service Predictor {
+  rpc Predict(PredictRequest) returns (PredictResponse);
+}
+
+message PredictionCandle {
+  int64 unix_time_seconds = 1;
+  double open = 2;
+  double high = 3;
+  double low = 4;
+  double close = 5;
+  int64 volume = 6;
+}
+
+message PredictRequest {
+  string ticker = 1;
+  int32 interval_seconds = 2;
+  repeated PredictionCandle candles = 3;
+}
+
+message PredictResponse {
+  double p_up = 1;
+  int64 last_candle_unix_time_seconds = 2;
+}

@@ -5,6 +5,15 @@
 
 #include <core/client.hpp>
 
+std::vector<Candle> Client::getCandles(
+    const std::string& ticker,
+    std::chrono::system_clock::time_point from,
+    std::chrono::system_clock::time_point to,
+    CandleInterval interval
+) const
+{
+    return market_->getCandles(market_->getInstrument(ticker), from, to, interval);
+}
 
 // TODO: buyLots and buyOnCash are duplicates of each other
 OrderResult Client::buyLots(

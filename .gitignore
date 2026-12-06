@@ -3,6 +3,9 @@ build/
 config/
 
 *.csv
+__pycache__/
+/ml/prediction_pb2.py
+/ml/prediction_pb2_grpc.py
 
 # Prerequisites
 *.d

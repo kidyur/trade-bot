@@ -36,6 +36,24 @@ cmake --build build/debug -j
 Run the application from the generated build directory according to the
 executable target configured in the root `CMakeLists.txt`.
 
+## Python prediction stub
+
+From the repository root, install the Python gRPC tools, generate the Python
+bindings, and start the local prediction service:
+
+```bash
+python -m pip install -r ml/requirements-inference.txt
+python -m grpc_tools.protoc -Iml --python_out=ml --grpc_python_out=ml ml/prediction.proto
+python ml/serve_model.py
+```
+
+The normal CMake build generates the C++ bindings. In the bot, create a session
+with `MlStrategy` and start it while the service is running on
+`127.0.0.1:50051`. It sends up to 60 closed one-minute candles and logs the
+latest candle, `p_up`, and the corresponding signal. This strategy runs in dry
+run mode with zero order lots. The placeholder compares the last two closing
+prices, so it can be run before training a model.
+
 ## Tests
 
 Run all enabled tests:

@@ -1,6 +1,7 @@
 #include <interact/session_registry.hpp>
 
 #include <strategies/simple_strategy.hpp>
+#include <strategies/ml_strategy.hpp>
 
 #include <algorithm>
 #include <stdexcept>
@@ -32,6 +33,10 @@ SessionRegistry::availableStrategies()
         {
             .kind = StrategyKind::Simple,
             .name = "SimpleStrategy",
+        },
+        {
+            .kind = StrategyKind::Ml,
+            .name = "MlStrategy",
         },
     };
 
@@ -69,6 +74,8 @@ std::shared_ptr<TradingStrategy> SessionRegistry::createStrategy(
     switch (kind) {
     case StrategyKind::Simple:
         return std::make_shared<SimpleStrategy>();
+    case StrategyKind::Ml:
+        return std::make_shared<MlStrategy>();
     }
 
     throw std::logic_error("unknown strategy");

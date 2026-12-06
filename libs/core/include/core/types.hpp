@@ -78,6 +78,7 @@ struct Candle {
     std::int64_t volume;
 
     std::chrono::system_clock::time_point time;
+    bool isComplete = true;
 };
 
 

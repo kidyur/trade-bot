@@ -525,6 +525,7 @@ std::vector<Candle> TBankMarket::getCandles(
                 grpcCandle.time()
             );
 
+        candle.isComplete = grpcCandle.is_complete();
         candles.push_back(
             std::move(candle)
         );
