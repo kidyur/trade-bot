@@ -68,14 +68,14 @@ std::optional<StrategyKind> SessionRegistry::parseStrategy(
 }
 
 std::shared_ptr<TradingStrategy> SessionRegistry::createStrategy(
-    StrategyKind kind
+    const TradingSession& session
 )
 {
-    switch (kind) {
+    switch (session.strategy) {
     case StrategyKind::Simple:
         return std::make_shared<SimpleStrategy>();
     case StrategyKind::Ml:
-        return std::make_shared<MlStrategy>();
+        return std::make_shared<MlStrategy>(session.modelId);
     }
 
     throw std::logic_error("unknown strategy");
@@ -99,6 +99,9 @@ IniFile SessionRegistry::persistedIni() const
             strategyName(session.strategy);
 
         section.values["TICKER"] = session.ticker;
+        if (!session.modelId.empty()) {
+            section.values["MODEL_ID"] = session.modelId;
+        }
 
         section.values["INTERVAL_SEC"] =
             std::to_string(session.intervalSec);
@@ -181,6 +184,7 @@ std::size_t SessionRegistry::load()
             .accountName = *accountName,
             .strategy = *strategy,
             .ticker = *ticker,
+            .modelId = configManager_.value(section, "MODEL_ID").value_or(""),
             .intervalSec = intervalSec,
             .state = SessionState::Stopped,
             .registeredInEngine = false,
@@ -203,7 +207,8 @@ void SessionRegistry::add(
     StrategyKind strategy,
     std::string ticker,
     std::int32_t intervalSec,
-    bool persist
+    bool persist,
+    std::string modelId
 )
 {
     if (contains(name)) {
@@ -227,6 +232,7 @@ void SessionRegistry::add(
         .accountName = std::move(accountName),
         .strategy = strategy,
         .ticker = std::move(ticker),
+        .modelId = std::move(modelId),
         .intervalSec = intervalSec,
         .state = SessionState::Stopped,
         .registeredInEngine = false,
@@ -269,7 +275,7 @@ void SessionRegistry::start(const std::string& name)
     if (session->registeredInEngine) {
         engine_.resume(session->name);
     } else {
-        auto strategy = createStrategy(session->strategy);
+        auto strategy = createStrategy(*session);
 
         engine_.start(
             session->name,

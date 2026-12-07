@@ -8,7 +8,7 @@
 
 class MlStrategy final : public TradingStrategy {
 public:
-    MlStrategy();
+    explicit MlStrategy(std::string modelId = {});
     ~MlStrategy() override;
 
     StrategyAdvice getAdvice(
@@ -18,6 +18,7 @@ public:
 
 private:
     class PredictorClient;
+    std::string modelId_;
     std::unique_ptr<PredictorClient> predictor_;
     std::optional<std::chrono::system_clock::time_point> lastPredictedCandle_;
 };

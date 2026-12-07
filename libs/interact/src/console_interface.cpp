@@ -538,6 +538,11 @@ void ConsoleInterface::addSession()
     const std::string ticker =
         readNonEmpty("Ticker: ");
 
+    std::string modelId;
+    if (*strategy == StrategyKind::Ml) {
+        modelId = trim(readLine("Model ID without .cbm [Enter = " + ticker + "]: "));
+    }
+
     const std::int32_t intervalSec =
         readPositiveInt("Interval, seconds: ");
 
@@ -550,7 +555,8 @@ void ConsoleInterface::addSession()
         *strategy,
         ticker,
         intervalSec,
-        persist
+        persist,
+        modelId
     );
 
     std::cout
@@ -586,6 +592,10 @@ void ConsoleInterface::printSessionDetails(
         << '\n'
         << "Ticker:   " << session.ticker << '\n'
         << "Interval: " << session.intervalSec << " s\n";
+    if (session.strategy == StrategyKind::Ml) {
+        std::cout << "Model:    "
+                  << (session.modelId.empty() ? session.ticker : session.modelId) << '\n';
+    }
 }
 
 bool ConsoleInterface::confirmSessionStart(

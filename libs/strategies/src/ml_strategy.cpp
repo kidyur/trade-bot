@@ -9,6 +9,7 @@
 #include <exception>
 #include <iostream>
 #include <syncstream>
+#include <utility>
 
 namespace {
 using namespace std::chrono_literals;
@@ -25,8 +26,9 @@ public:
         );
 };
 
-MlStrategy::MlStrategy()
-    : predictor_(std::make_unique<PredictorClient>())
+MlStrategy::MlStrategy(std::string modelId)
+    : modelId_(std::move(modelId))
+    , predictor_(std::make_unique<PredictorClient>())
 {
 }
 
@@ -44,7 +46,7 @@ StrategyAdvice MlStrategy::getAdvice(
         auto candles = client->getCandles(ticker, now - 2h, now, CandleInterval::Minute1);
         std::erase_if(candles, [](const Candle& candle) { return !candle.isComplete; });
         std::ranges::sort(candles, {}, &Candle::time);
-        if (candles.size() < 2) {
+        if (candles.size() < WindowSize) {
             return advice;
         }
 
@@ -55,6 +57,7 @@ StrategyAdvice MlStrategy::getAdvice(
 
         tradebot::ml::PredictRequest request;
         request.set_ticker(ticker);
+        request.set_model_id(modelId_);
         request.set_interval_seconds(
             std::chrono::duration_cast<std::chrono::seconds>(CandleDuration).count()
         );
@@ -97,9 +100,9 @@ StrategyAdvice MlStrategy::getAdvice(
             signal = "sell bias";
         }
 
-        // The placeholder signal is observable without submitting a broker order.
         std::osyncstream(std::cout)
             << "MlStrategy [" << ticker << "]: candle=" << response.last_candle_unix_time_seconds()
+            << " model=" << (modelId_.empty() ? ticker : modelId_)
             << " p_up=" << pUp << " signal=" << signal << " (dry run)\n";
     } catch (const std::exception& error) {
         std::osyncstream(std::cerr) << "MlStrategy [" << ticker << "]: " << error.what() << '\n';

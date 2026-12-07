@@ -34,6 +34,7 @@ struct TradingSession {
     std::string accountName;
     StrategyKind strategy;
     std::string ticker;
+    std::string modelId;
     std::int32_t intervalSec = 0;
     SessionState state = SessionState::Stopped;
     bool registeredInEngine = false;
@@ -59,7 +60,8 @@ public:
         StrategyKind strategy,
         std::string ticker,
         std::int32_t intervalSec,
-        bool persist
+        bool persist,
+        std::string modelId = {}
     );
 
     void start(const std::string& name);
@@ -99,7 +101,7 @@ private:
     );
 
     static std::shared_ptr<TradingStrategy> createStrategy(
-        StrategyKind kind
+        const TradingSession& session
     );
 
     IniFile persistedIni() const;

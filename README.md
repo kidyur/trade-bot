@@ -36,7 +36,11 @@ cmake --build build/debug -j
 Run the application from the generated build directory according to the
 executable target configured in the root `CMakeLists.txt`.
 
-## Python prediction stub
+## CatBoost prediction service
+
+Save each binary CatBoost classifier as `ml/models/<MODEL_ID>.cbm`, for example
+`ml/models/SBER.cbm` or `ml/models/sber_v2.cbm`. Use the ten input features from `ml/prepare_candles.py`
+and train on one-minute candles with `target_up` labels 0 and 1.
 
 From the repository root, install the Python gRPC tools, generate the Python
 bindings, and start the local prediction service:
@@ -51,8 +55,10 @@ The normal CMake build generates the C++ bindings. In the bot, create a session
 with `MlStrategy` and start it while the service is running on
 `127.0.0.1:50051`. It sends up to 60 closed one-minute candles and logs the
 latest candle, `p_up`, and the corresponding signal. This strategy runs in dry
-run mode with zero order lots. The placeholder compares the last two closing
-prices, so it can be run before training a model.
+run mode with zero order lots. At the `Model ID` prompt, enter the filename
+without `.cbm`, or press Enter to use the session ticker. Model IDs are
+case-insensitive. The service loads models at startup, so restart it after
+adding or replacing a model.
 
 ## Tests
 

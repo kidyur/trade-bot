@@ -19,6 +19,7 @@ message PredictRequest {
   string ticker = 1;
   int32 interval_seconds = 2;
   repeated PredictionCandle candles = 3;
+  string model_id = 4;
 }
 
 message PredictResponse {
