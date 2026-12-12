@@ -8,10 +8,14 @@
 
 #include <cstdint>
 #include <memory>
-#include <future>
+#include <condition_variable>
 #include <chrono>
+#include <mutex>
 #include <string>
 #include <atomic>
+#include <thread>
+
+enum class SessionState { Stopped, Running, Failed };
 
 class TradingThread {
 public:
@@ -31,12 +35,16 @@ public:
 
     void resume();
 
+    SessionState state() const { return state_.load(); }
+    bool isRunning() const { return state() == SessionState::Running; }
+    bool failed() const { return state() == SessionState::Failed; }
+
     std::int32_t getTimeLiving() const {
         using namespace std::chrono;
         return duration_cast<seconds>(steady_clock::now() - birthTime_).count();
     };
     std::int32_t getTimeRunning() const { return runningTimeSeconds_.load(); }
-    std::int32_t getLotsExecuted() const { return lotsExecuted_.load(); }
+    std::int64_t getLotsExecuted() const { return lotsExecuted_.load(); }
     std::int32_t getProfitPercentage() const { return 0; }; 
     std::int64_t getProfitRub() const { return 0; };
 
@@ -44,15 +52,18 @@ private:
     std::chrono::steady_clock::time_point birthTime_ =
         std::chrono::steady_clock::now();
     std::atomic<std::int32_t> runningTimeSeconds_{0};
-    std::atomic<std::int32_t> lotsExecuted_{0};
+    std::atomic<std::int64_t> lotsExecuted_{0};
     std::shared_ptr<TradingStrategy> strg_;
     std::shared_ptr<Client> client_;
-    std::thread thread_;
     std::string ticker_;
-    std::atomic<bool> isRunning_ = false;
-    std::int32_t intervalSec_ = TradingThread::INTERVAL_UNSET;  
+    std::atomic<SessionState> state_ = SessionState::Stopped;
+    std::int32_t intervalSec_ = TradingThread::INTERVAL_UNSET;
+    std::mutex lifecycleMutex_;
+    std::mutex waitMutex_;
+    std::condition_variable_any wake_;
+    std::jthread thread_;
 
-    void loopSeconds_(const std::int32_t seconds);
+    void loop(std::stop_token stopToken);
 
 public:
     const static std::int32_t INTERVAL_UNSET = -1;

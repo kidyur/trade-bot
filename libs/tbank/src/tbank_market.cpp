@@ -27,6 +27,21 @@ void checkStatus(
     }
 }
 
+void checkSandboxOrder(const ti::PostOrderResponse& response,
+                       const std::string& requestId)
+{
+    switch (response.execution_report_status()) {
+    case ti::EXECUTION_REPORT_STATUS_FILL:
+    case ti::EXECUTION_REPORT_STATUS_CANCELLED:
+    case ti::EXECUTION_REPORT_STATUS_REJECTED:
+        return;
+    default:
+        throw std::runtime_error(
+            "Sandbox order is not terminal; request_id=" + requestId
+        );
+    }
+}
+
 
 google::protobuf::Timestamp toProtoTimestamp(
     std::chrono::system_clock::time_point time
@@ -70,8 +85,9 @@ std::chrono::system_clock::time_point fromProtoTimestamp(
 
 
 TBankMarket::TBankMarket(
-    const std::string& readOnlyToken
-) : readOnlyToken_(readOnlyToken)
+    const std::string& readOnlyToken,
+    Environment environment
+) : readOnlyToken_(readOnlyToken), environment_(environment)
 {
     if (readOnlyToken_.empty()) {
         throw std::invalid_argument(
@@ -79,16 +95,12 @@ TBankMarket::TBankMarket(
         );
     }
 
-    if (endpoint.empty()) {
-        throw std::invalid_argument(
-            "T-Invest endpoint must not be empty"
-        );
-    }
-
     grpc::SslCredentialsOptions sslOptions;
 
     channel_ = grpc::CreateChannel(
-        endpoint,
+        environment == Environment::Sandbox
+            ? SandboxEndpoint
+            : "invest-public-api.tbank.ru:443",
         grpc::SslCredentials(sslOptions)
     );
 
@@ -109,6 +121,8 @@ void TBankMarket::addAuthorization(
     const std::string& token
 )
 {
+    constexpr auto RpcTimeout = std::chrono::seconds(5);
+    context.set_deadline(std::chrono::system_clock::now() + RpcTimeout);
     context.AddMetadata(
         "authorization",
         "Bearer " + token
@@ -631,11 +645,16 @@ OrderResult TBankMarket::buy(
 
     if (!status.ok()) {
         throw std::runtime_error(
-            "PostOrder BUY failed: code=" +
+            "PostOrder BUY failed: request_id=" + request.order_id() +
+            ", code=" +
             std::to_string(status.error_code()) +
             ", message=" +
             status.error_message()
         );
+    }
+
+    if (environment_ == Environment::Sandbox) {
+        checkSandboxOrder(response, request.order_id());
     }
 
     OrderResult result;
@@ -856,11 +875,16 @@ OrderResult TBankMarket::sell(
 
     if (!status.ok()) {
         throw std::runtime_error(
-            "PostOrder SELL failed: code=" +
+            "PostOrder SELL failed: request_id=" + request.order_id() +
+            ", code=" +
             std::to_string(status.error_code()) +
             ", message=" +
             status.error_message()
         );
+    }
+
+    if (environment_ == Environment::Sandbox) {
+        checkSandboxOrder(response, request.order_id());
     }
 
     OrderResult result;

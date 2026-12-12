@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <unordered_map>
 
-
 class Engine {
 public:
     Engine(const Engine&) = delete;
@@ -28,6 +27,8 @@ public:
     void stop(const std::string& strgName);
 
     void resume(const std::string& strategyName);
+
+    SessionState state(const std::string& name) const;
 
     void info(const std::string& strgName);
 

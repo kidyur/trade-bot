@@ -8,6 +8,7 @@
 #include <cmath>
 #include <exception>
 #include <iostream>
+#include <stdexcept>
 #include <syncstream>
 #include <utility>
 
@@ -16,6 +17,10 @@ using namespace std::chrono_literals;
 constexpr std::size_t WindowSize = 60;
 constexpr auto CandleDuration = 1min;
 constexpr auto PredictionTimeout = 1s;
+constexpr auto MaxCandleAge = 3min;
+constexpr auto BuyThreshold = 0.65;
+constexpr auto SellThreshold = 0.35;
+constexpr std::int32_t OrderLots = 1;
 }
 
 class MlStrategy::PredictorClient {
@@ -26,8 +31,9 @@ public:
         );
 };
 
-MlStrategy::MlStrategy(std::string modelId)
+MlStrategy::MlStrategy(std::string modelId, Mode mode)
     : modelId_(std::move(modelId))
+    , mode_(mode)
     , predictor_(std::make_unique<PredictorClient>())
 {
 }
@@ -51,6 +57,9 @@ StrategyAdvice MlStrategy::getAdvice(
         }
 
         const auto latest = candles.back().time;
+        if (mode_ == Mode::Sandbox && now - latest > MaxCandleAge) {
+            return advice;
+        }
         if (lastPredictedCandle_ && latest <= *lastPredictedCandle_) {
             return advice;
         }
@@ -80,6 +89,11 @@ StrategyAdvice MlStrategy::getAdvice(
         tradebot::ml::PredictResponse response;
         const auto status = predictor_->stub->Predict(&context, request, &response);
         if (!status.ok()) {
+            if (mode_ == Mode::Sandbox) {
+                throw std::runtime_error(
+                    "prediction RPC: " + status.error_message()
+                );
+            }
             std::osyncstream(std::cerr)
                 << "MlStrategy [" << ticker << "]: " << status.error_message() << '\n';
             return advice;
@@ -88,23 +102,43 @@ StrategyAdvice MlStrategy::getAdvice(
         const auto pUp = response.p_up();
         if (!std::isfinite(pUp) || pUp < 0.0 || pUp > 1.0 ||
             response.last_candle_unix_time_seconds() != request.candles().rbegin()->unix_time_seconds()) {
+            if (mode_ == Mode::Sandbox) {
+                throw std::runtime_error("invalid prediction");
+            }
             std::osyncstream(std::cerr) << "MlStrategy [" << ticker << "]: invalid prediction\n";
             return advice;
         }
 
         lastPredictedCandle_ = latest;
         const char* signal = "hold";
-        if (pUp >= 0.65) {
+        if (pUp >= BuyThreshold) {
             signal = "buy bias";
-        } else if (pUp <= 0.35) {
+        } else if (pUp <= SellThreshold) {
             signal = "sell bias";
+        }
+
+        if (mode_ == Mode::Sandbox &&
+            (pUp >= BuyThreshold || pUp <= SellThreshold)) {
+            const auto lots = client->info(ticker);
+            if (pUp >= BuyThreshold && lots == 0) {
+                advice.orderType = OrderType::Buy;
+                advice.lotsToExecute = OrderLots;
+            } else if (pUp <= SellThreshold && lots > 0) {
+                advice.orderType = OrderType::Sell;
+                advice.lotsToExecute = OrderLots;
+            }
         }
 
         std::osyncstream(std::cout)
             << "MlStrategy [" << ticker << "]: candle=" << response.last_candle_unix_time_seconds()
             << " model=" << (modelId_.empty() ? ticker : modelId_)
-            << " p_up=" << pUp << " signal=" << signal << " (dry run)\n";
+            << " p_up=" << pUp << " signal=" << signal
+            << " lots=" << advice.lotsToExecute
+            << (mode_ == Mode::DryRun ? " (dry run)\n" : " (sandbox)\n");
     } catch (const std::exception& error) {
+        if (mode_ == Mode::Sandbox) {
+            throw;
+        }
         std::osyncstream(std::cerr) << "MlStrategy [" << ticker << "]: " << error.what() << '\n';
     }
 

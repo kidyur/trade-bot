@@ -22,8 +22,14 @@
 
 class TBankMarket final : public IMarket {
 public:
+    enum class Environment { Live, Sandbox };
+
+    static constexpr auto SandboxEndpoint =
+        "sandbox-invest-public-api.tbank.ru:443";
+
     TBankMarket(
-        const std::string& readOnlyToken
+        const std::string& readOnlyToken,
+        Environment environment = Environment::Live
     );
 
 
@@ -59,7 +65,7 @@ protected:
 
 private:
     std::string readOnlyToken_ = "";
-    const std::string endpoint = "invest-public-api.tbank.ru:443";
+    Environment environment_;
     std::unique_ptr<
         tinkoff::public_::invest::api::contract::v1::OperationsService::Stub
     > operationsStub_;

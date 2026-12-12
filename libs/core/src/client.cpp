@@ -18,7 +18,8 @@ std::vector<Candle> Client::getCandles(
 // TODO: buyLots and buyOnCash are duplicates of each other
 OrderResult Client::buyLots(
     const std::string& ticker,
-    std::int64_t lots
+    std::int64_t lots,
+    std::stop_token stopToken
 ) const
 {
     if (lots <= 0) {
@@ -29,6 +30,10 @@ OrderResult Client::buyLots(
 
     InstrumentInfo instrument =
         market_->getInstrument(ticker);
+
+    if (stopToken.stop_requested()) {
+        return {};
+    }
 
     if (instrument.bestAsk <= 0.0) {
         throw std::runtime_error(
@@ -46,17 +51,20 @@ OrderResult Client::buyLots(
 
 
 // TODO: do we always want to take an advice???
-OrderResult Client::listenToAdvice(const StrategyAdvice& advice) const 
+OrderResult Client::listenToAdvice(
+    const StrategyAdvice& advice,
+    std::stop_token stopToken
+) const
 {
     OrderResult result;
 
-    if (advice.lotsToExecute <= 0) 
+    if (stopToken.stop_requested() || advice.lotsToExecute <= 0)
         return result;
 
     if (advice.orderType == OrderType::Buy) {
-        result = buyLots(advice.ticker, advice.lotsToExecute);
+        result = buyLots(advice.ticker, advice.lotsToExecute, stopToken);
     } else if (advice.orderType == OrderType::Sell) {
-        result = sellLots(advice.ticker, advice.lotsToExecute);
+        result = sellLots(advice.ticker, advice.lotsToExecute, stopToken);
     }
     return result;
 }
@@ -112,7 +120,8 @@ OrderResult Client::buyForBudget(
 
 OrderResult Client::sellLots(
     const std::string& ticker,
-    std::int64_t lots
+    std::int64_t lots,
+    std::stop_token stopToken
 ) const
 {
     if (lots <= 0) {
@@ -123,6 +132,10 @@ OrderResult Client::sellLots(
 
     InstrumentInfo instrument =
         market_->getInstrument(ticker);
+
+    if (stopToken.stop_requested()) {
+        return {};
+    }
 
     if (instrument.bestBid <= 0.0) {
         throw std::runtime_error(

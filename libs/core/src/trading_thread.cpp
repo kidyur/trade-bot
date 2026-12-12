@@ -1,6 +1,9 @@
 #include <core/trading_thread.hpp>
 
 #include <cstdint>
+#include <iostream>
+#include <stdexcept>
+#include <syncstream>
 
 TradingThread::TradingThread(
     std::shared_ptr<TradingStrategy> strg,
@@ -16,37 +19,81 @@ TradingThread::TradingThread(
     if (intervalSec <= 0) 
         throw std::invalid_argument("interval must be positive integer");
     
-    isRunning_.store(true);
-    thread_ = std::thread(&TradingThread::loopSeconds_, this, intervalSec_);
+    resume();
 };
 
 
 void TradingThread::stop() 
 {
-    isRunning_.store(false);
-    if (thread_.joinable())
+    const std::lock_guard lock(lifecycleMutex_);
+    if (thread_.joinable()) {
+        thread_.request_stop();
         thread_.join();
+    }
 }
 
 
 void TradingThread::resume()
 {
-    if (isRunning_.load()) {
+    const std::lock_guard lock(lifecycleMutex_);
+    if (isRunning()) {
         return;
     }
-    isRunning_.store(true);
-    thread_ = std::thread(&TradingThread::loopSeconds_, this, intervalSec_);
+    if (thread_.joinable()) {
+        thread_.join();
+    }
+    state_.store(SessionState::Running);
+    try {
+        thread_ = std::jthread([this](std::stop_token stopToken) {
+            loop(stopToken);
+        });
+    } catch (...) {
+        state_.store(SessionState::Stopped);
+        throw;
+    }
 }
 
 
-void TradingThread::loopSeconds_(const std::int32_t seconds) {
-    while (isRunning_) {
-        StrategyAdvice advice = strg_->getAdvice(client_, ticker_); 
-        OrderResult result = client_->listenToAdvice(advice);
+void TradingThread::loop(std::stop_token stopToken)
+{
+    using Clock = std::chrono::steady_clock;
+    const auto started = Clock::now();
+    const auto previousSeconds = runningTimeSeconds_.load();
+    const auto interval = std::chrono::seconds(intervalSec_);
+    auto finalState = SessionState::Stopped;
+    try {
+        while (!stopToken.stop_requested()) {
+            const auto deadline = Clock::now() + interval;
+            const auto advice = strg_->getAdvice(client_, ticker_);
+            if (stopToken.stop_requested()) {
+                break;
+            }
+            const auto result = client_->listenToAdvice(advice, stopToken);
+            lotsExecuted_ += result.lotsExecuted;
+            if (!result.orderId.empty()) {
+                std::osyncstream(std::cout)
+                    << '[' << ticker_ << "] order=" << result.orderId
+                    << " status=" << result.executionStatus
+                    << " filled=" << result.lotsExecuted << '\n';
+            }
 
-        runningTimeSeconds_ += seconds;
-        lotsExecuted_ += result.lotsExecuted;
-
-        std::this_thread::sleep_for(std::chrono::seconds(seconds));
+            std::unique_lock lock(waitMutex_);
+            wake_.wait_until(lock, stopToken, deadline, [] { return false; });
+            runningTimeSeconds_.store(previousSeconds +
+                std::chrono::duration_cast<std::chrono::seconds>(
+                    Clock::now() - started).count());
+        }
+    } catch (const std::exception& error) {
+        finalState = SessionState::Failed;
+        std::osyncstream(std::cerr)
+            << '[' << ticker_ << "] trading stopped: " << error.what() << '\n';
+    } catch (...) {
+        finalState = SessionState::Failed;
+        std::osyncstream(std::cerr)
+            << '[' << ticker_ << "] trading stopped: unknown error\n";
     }
+    runningTimeSeconds_.store(previousSeconds +
+        std::chrono::duration_cast<std::chrono::seconds>(
+            Clock::now() - started).count());
+    state_.store(finalState);
 }

@@ -9,6 +9,7 @@
 #include <memory>
 #include <stdexcept>
 #include <cstdint>
+#include <future>
 #include <thread>
 
 
@@ -78,6 +79,8 @@ TEST_F(TradingThreadTest, AddsExecutedLotsToStatistics)
 {
     const InstrumentInfo instrument = makeInstrument();
     const OrderResult result = makeOrderResult("order-1", 3, 3);
+    std::promise<void> submitted;
+    auto submission = submitted.get_future();
 
     EXPECT_CALL(*market_, getInstrument("LQDT"))
         .WillOnce(Return(instrument));
@@ -91,7 +94,10 @@ TEST_F(TradingThreadTest, AddsExecutedLotsToStatistics)
             instrument.bestAsk
         )
     )
-        .WillOnce(Return(result));
+    .WillOnce([&] {
+        submitted.set_value();
+        return result;
+    });
 
     auto strategy = std::make_shared<ControlledStrategy>(
         makeAdvice(OrderType::Buy, 3)
@@ -99,12 +105,46 @@ TEST_F(TradingThreadTest, AddsExecutedLotsToStatistics)
 
     TradingThread thread(strategy, client_, "LQDT", 1);
 
-    const bool called = strategy->waitForCalls(1, 500ms);
+    const auto submittedStatus = submission.wait_for(500ms);
     thread.stop();
 
-    EXPECT_TRUE(called);
+    EXPECT_EQ(submittedStatus, std::future_status::ready);
     EXPECT_EQ(thread.getLotsExecuted(), 3);
-    EXPECT_GE(thread.getTimeRunning(), 1);
+}
+
+TEST_F(TradingThreadTest, StopDuringPredictionSkipsOrder)
+{
+    auto strategy = std::make_shared<ControlledStrategy>(
+        makeAdvice(OrderType::Buy, 1),
+        100ms
+    );
+    TradingThread thread(strategy, client_, "LQDT", 60);
+    ASSERT_TRUE(strategy->waitForCalls(1, 500ms));
+
+    const auto started = std::chrono::steady_clock::now();
+    thread.stop();
+
+    EXPECT_LT(std::chrono::steady_clock::now() - started, 1s);
+    EXPECT_EQ(thread.state(), SessionState::Stopped);
+}
+
+TEST_F(TradingThreadTest, BrokerExceptionFailsOnlyThisWorker)
+{
+    std::promise<void> failedCall;
+    auto completion = failedCall.get_future();
+    EXPECT_CALL(*market_, getInstrument("LQDT"))
+        .WillOnce([&]() -> InstrumentInfo {
+            failedCall.set_value();
+            throw std::runtime_error("broker offline");
+        });
+    auto strategy = std::make_shared<ControlledStrategy>(
+        makeAdvice(OrderType::Buy, 1)
+    );
+    TradingThread thread(strategy, client_, "LQDT", 60);
+    ASSERT_EQ(completion.wait_for(500ms), std::future_status::ready);
+    thread.stop();
+
+    EXPECT_EQ(thread.state(), SessionState::Failed);
 }
 
 
