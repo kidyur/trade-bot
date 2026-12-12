@@ -1,0 +1,51 @@
+flowchart TB
+    titleUser["Пользователь"]
+    broker["Т-Банк Инвестиции<br/>Внешний gRPC API"]
+
+    subgraph app["C++ приложение"]
+        main["app/main.cpp<br/>Создаёт реестры и запускает меню"]
+        ui["console_interface.cpp<br/>Читает стратегию, тикер и model_id"]
+        registry["session_registry.cpp<br/>Создаёт стратегию для выбранной сессии"]
+        engine["engine.cpp → trading_thread.cpp<br/>Запускают сессию и периодически вызывают getAdvice"]
+        strategy["ml_strategy.cpp<br/>Выбирает 60 закрытых минутных свечей<br/>По p_up выводит buy bias, sell bias или hold"]
+        client["client.cpp<br/>Получает свечи и обрабатывает StrategyAdvice"]
+        market["tbank_market.cpp<br/>Адаптер IMarket для Т-Банка"]
+
+        main --> ui
+        ui --> registry
+        registry --> engine
+        engine -->|"getAdvice"| strategy
+        engine -->|"listenToAdvice · для ML объём 0"| client
+        strategy -->|"Запрашивает минутные свечи"| client
+        client -->|"Вызывает IMarket"| market
+    end
+
+    subgraph inference["Python-сервис прогнозирования"]
+        serve["ml/serve_model.py<br/>Загружает модели при старте<br/>На запрос вычисляет признаки и вызывает CatBoost"]
+    end
+
+    subgraph offline["Офлайн-подготовка"]
+        exportTool["tools/candles_export.cpp<br/>Выгружает исторические свечи"]
+        raw[("CSV со свечами")]
+        prepare["ml/prepare_candles.py<br/>Проверяет CSV, считает признаки и target_up"]
+        features[("CSV с признаками")]
+        baseline["ml/train_baseline.py<br/>Обучает и оценивает логистическую регрессию"]
+        train["Отдельное обучение CatBoost"]
+
+        exportTool -->|"Записывает"| raw
+        raw --> prepare
+        prepare -->|"Записывает"| features
+        features --> baseline
+        features --> train
+    end
+
+    models[("ml/models/*.cbm<br/>Файлы обученных моделей CatBoost")]
+
+    titleUser -->|"Запускает app и управляет сессией"| main
+    titleUser -->|"Запускает экспорт в терминале"| exportTool
+    market -->|"gRPC с TLS"| broker
+    exportTool -->|"Запрашивает историю через TBankMarket"| broker
+    strategy -->|"Predict: свечи, тикер и model_id<br/>gRPC · ml/prediction.proto"| serve
+    serve -->|"Ответ: p_up и время последней свечи"| strategy
+    train -->|"Сохраняет модель"| models
+    models -->|"Загружаются при старте"| serve

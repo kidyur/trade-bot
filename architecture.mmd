@@ -1,0 +1,17 @@
+flowchart LR
+    operator["Пользователь"]
+    broker["T-Invest API<br/>Внешняя система"]
+
+    subgraph trade["Trade Bot"]
+        cli["Консольное приложение app<br/>C++20<br/>Счета, сессии и торговые стратегии"]
+        predictor["Сервис прогнозирования serve_model.py<br/>Python · CatBoost<br/>Считает признаки и вероятность роста"]
+        config[("Локальная конфигурация<br/>accounts.enc · sessions.ini")]
+        models[("Файлы моделей<br/>ml/models/*.cbm")]
+    end
+
+    operator -->|"Команды и параметры сессии"| cli
+    cli -->|"Инструменты, свечи, счета и заявки<br/>gRPC с TLS"| broker
+    cli -->|"Predict: свечи, тикер и model_id<br/>gRPC · 127.0.0.1:50051"| predictor
+    predictor -->|"p_up и время последней свечи<br/>ответ Predict"| cli
+    cli -->|"Читает и сохраняет локальные настройки"| config
+    predictor -->|"Загружает при старте"| models
