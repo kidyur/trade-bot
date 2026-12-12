@@ -8,7 +8,12 @@
 
 class MlStrategy final : public TradingStrategy {
 public:
-    explicit MlStrategy(std::string modelId = {});
+    enum class Mode { DryRun, Sandbox };
+
+    explicit MlStrategy(
+        std::string modelId = {},
+        Mode mode = Mode::DryRun
+    );
     ~MlStrategy() override;
 
     StrategyAdvice getAdvice(
@@ -19,6 +24,7 @@ public:
 private:
     class PredictorClient;
     std::string modelId_;
+    Mode mode_;
     std::unique_ptr<PredictorClient> predictor_;
     std::optional<std::chrono::system_clock::time_point> lastPredictedCandle_;
 };

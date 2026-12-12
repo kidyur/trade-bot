@@ -19,11 +19,6 @@ enum class StrategyKind {
     Ml,
 };
 
-enum class SessionState {
-    Stopped,
-    Running,
-};
-
 struct StrategyOption {
     StrategyKind kind;
     std::string name;
@@ -36,7 +31,6 @@ struct TradingSession {
     std::string ticker;
     std::string modelId;
     std::int32_t intervalSec = 0;
-    SessionState state = SessionState::Stopped;
     bool registeredInEngine = false;
     bool persisted = false;
 };
@@ -71,6 +65,8 @@ public:
     void kill(const std::string& name);
 
     void shutdown() noexcept;
+
+    SessionState state(const TradingSession& session) const;
 
     bool contains(const std::string& name) const;
 

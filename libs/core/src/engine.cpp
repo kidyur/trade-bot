@@ -58,15 +58,23 @@ void Engine::resume(const std::string& strategyName)
     tradingThreads_[strategyName]->resume();
 }
 
+SessionState Engine::state(const std::string& name) const
+{
+    const auto it = tradingThreads_.find(name);
+    if (it == tradingThreads_.end()) {
+        return SessionState::Stopped;
+    }
+    return it->second->state();
+}
+
 void Engine::info(const std::string& strgName)  
 {
     if (tradingThreads_.find(strgName) != tradingThreads_.cend()) {
         std::cout 
             << "Trading strategy name: " << strgName << '\n'
             << "Running (seconds): " << tradingThreads_[strgName]->getTimeRunning() << '\n'
-            << "Lots executed: " << tradingThreads_[strgName]->getLotsExecuted() << '\n'
-            << "Total profit (%): " << tradingThreads_[strgName]->getProfitPercentage() << '\n'
-            << "Total Profit (RUB):" << tradingThreads_[strgName]->getProfitRub() << std::endl;
+            << "Lots executed: " << tradingThreads_[strgName]->getLotsExecuted()
+            << std::endl;
     } else {
         std::cout 
             << "There is no trading thread with this name (" << strgName << ")." << std::endl;

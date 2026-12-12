@@ -186,7 +186,6 @@ std::size_t SessionRegistry::load()
             .ticker = *ticker,
             .modelId = configManager_.value(section, "MODEL_ID").value_or(""),
             .intervalSec = intervalSec,
-            .state = SessionState::Stopped,
             .registeredInEngine = false,
             .persisted = true,
         });
@@ -234,7 +233,6 @@ void SessionRegistry::add(
         .ticker = std::move(ticker),
         .modelId = std::move(modelId),
         .intervalSec = intervalSec,
-        .state = SessionState::Stopped,
         .registeredInEngine = false,
         .persisted = persist,
     });
@@ -259,7 +257,7 @@ void SessionRegistry::start(const std::string& name)
         throw std::invalid_argument("unknown session");
     }
 
-    if (session->state == SessionState::Running) {
+    if (state(*session) == SessionState::Running) {
         return;
     }
 
@@ -287,8 +285,6 @@ void SessionRegistry::start(const std::string& name)
 
         session->registeredInEngine = true;
     }
-
-    session->state = SessionState::Running;
 }
 
 void SessionRegistry::stop(const std::string& name)
@@ -299,12 +295,11 @@ void SessionRegistry::stop(const std::string& name)
         throw std::invalid_argument("unknown session");
     }
 
-    if (session->state == SessionState::Stopped) {
+    if (!session->registeredInEngine) {
         return;
     }
 
     engine_.stop(session->name);
-    session->state = SessionState::Stopped;
 }
 
 void SessionRegistry::kill(const std::string& name)
@@ -347,8 +342,14 @@ void SessionRegistry::shutdown() noexcept
         }
 
         session.registeredInEngine = false;
-        session.state = SessionState::Stopped;
     }
+}
+
+SessionState SessionRegistry::state(const TradingSession& session) const
+{
+    return session.registeredInEngine
+        ? engine_.state(session.name)
+        : SessionState::Stopped;
 }
 
 bool SessionRegistry::contains(const std::string& name) const
@@ -392,19 +393,17 @@ const std::vector<TradingSession>& SessionRegistry::all() const
 std::vector<std::string> SessionRegistry::displayOrder() const
 {
     std::vector<std::string> result;
+    std::vector<std::string> inactive;
     result.reserve(sessions_.size());
 
     for (const auto& session : sessions_) {
-        if (session.state == SessionState::Running) {
+        if (state(session) == SessionState::Running) {
             result.push_back(session.name);
+        } else {
+            inactive.push_back(session.name);
         }
     }
-
-    for (const auto& session : sessions_) {
-        if (session.state == SessionState::Stopped) {
-            result.push_back(session.name);
-        }
-    }
+    result.insert(result.end(), inactive.begin(), inactive.end());
 
     return result;
 }

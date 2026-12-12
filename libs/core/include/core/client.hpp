@@ -3,6 +3,7 @@
 
 #include <string>
 #include <memory>
+#include <stop_token>
 #include <core/types.hpp>
 #include <core/imarket.hpp>
 #include <cstdint>
@@ -19,15 +20,18 @@ public:
     , accountId_(accountId)
     , market_(market) {};
 
-    OrderResult buyLots(const std::string& ticker, std::int64_t lots) const;
+    OrderResult buyLots(const std::string& ticker, std::int64_t lots,
+                        std::stop_token stopToken = {}) const;
 
     OrderResult buyForBudget(const std::string& ticker, double maxBudget) const;
 
-    OrderResult sellLots(const std::string& ticker, std::int64_t lots) const;
+    OrderResult sellLots(const std::string& ticker, std::int64_t lots,
+                         std::stop_token stopToken = {}) const;
 
     OrderResult sellForBudget(const std::string& ticker, double maxBudget) const;
 
-    OrderResult listenToAdvice(const StrategyAdvice&) const;
+    OrderResult listenToAdvice(const StrategyAdvice& advice,
+                               std::stop_token stopToken = {}) const;
 
     std::vector<Candle> getCandles(
         const std::string& ticker,

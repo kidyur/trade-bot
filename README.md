@@ -60,6 +60,67 @@ without `.cbm`, or press Enter to use the session ticker. Model IDs are
 case-insensitive. The service loads models at startup, so restart it after
 adding or replacing a model.
 
+## T-Bank sandbox MVP
+
+Run these commands from the repository root in Ubuntu or WSL Ubuntu. Use a
+dedicated sandbox account and one runner per account.
+
+```bash
+sudo apt install build-essential cmake git libssl-dev libprotobuf-dev \
+    protobuf-compiler libgrpc++-dev protobuf-compiler-grpc python3-venv
+cmake -S . -B build/mvp
+cmake --build build/mvp --target trade-sandbox -j 4
+./build/mvp/app/trade-sandbox --help
+```
+
+In the first terminal, start the prediction service using the bundled SBER
+model. Keep this terminal open while the runner is active.
+
+```bash
+python3 -m venv build/mvp/.venv
+source build/mvp/.venv/bin/activate
+python -m pip install -r ml/requirements-inference.txt
+python -m grpc_tools.protoc -Iml --python_out=ml --grpc_python_out=ml \
+    ml/prediction.proto
+python -u ml/serve_model.py
+```
+
+In a second terminal, enter an API token with sandbox access. Open and fund an
+account once, then keep the returned account ID for later runs.
+
+TLS verification uses trusted roots available in the Ubuntu environment. If
+the sandbox certificate chain fails verification, install the required root
+CA in Ubuntu before running these commands.
+
+```bash
+read -rsp 'T-Bank sandbox token: ' TBANK_SANDBOX_TOKEN
+printf '\n'
+export TBANK_SANDBOX_TOKEN
+account_id=$(./build/mvp/app/trade-sandbox open)
+printf 'Sandbox account: %s\n' "$account_id"
+./build/mvp/app/trade-sandbox fund "$account_id" 100000
+./build/mvp/app/trade-sandbox run "$account_id" SBER
+```
+
+To reuse a virtual account, enter its ID in `account_id` and run the last
+command. To select a different local model, pass its file stem as the final
+argument after the ticker. Press Ctrl+C for a graceful stop.
+
+The runner polls every ten seconds and evaluates each closed one-minute candle
+once per run. It waits for fresh candle data. A buy signal at `p_up >= 0.65`
+can open one lot from flat, and a sell signal at `p_up <= 0.35` can close one
+held lot. The broker receives a limit fill-or-kill order at the quoted price.
+The runner logs the signal, order status and executed lots. It always connects
+to the sandbox endpoint.
+
+If a request fails with a `request_id`, check its status before restarting.
+The runner stops on an uncertain order result and blocks startup if the account
+has active orders. Ctrl+C allows an admitted order request to finish.
+
+```bash
+./build/mvp/app/trade-sandbox status "$account_id" REQUEST_ID
+```
+
 ## Tests
 
 Run all enabled tests:

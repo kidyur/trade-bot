@@ -571,12 +571,12 @@ void ConsoleInterface::printSessionDetails(
     const AccountProfile* account =
         accounts_.find(session.accountName);
 
+    const auto state = sessions_.state(session);
     std::cout
         << "Session:  " << session.name << '\n'
         << "Status:   "
-        << (session.state == SessionState::Running
-            ? "running"
-            : "stopped")
+        << (state == SessionState::Running ? "running" :
+            state == SessionState::Failed ? "failed" : "stopped")
         << '\n'
         << "Account:  " << session.accountName;
 
@@ -630,7 +630,9 @@ void ConsoleInterface::manageSession(
         printSessionDetails(*session);
         std::cout << '\n';
 
-        if (session->state == SessionState::Running) {
+        const bool running =
+            sessions_.state(*session) == SessionState::Running;
+        if (running) {
             std::cout
                 << "  1. Stop\n"
                 << "  2. Kill\n"
@@ -649,7 +651,7 @@ void ConsoleInterface::manageSession(
         }
 
         if (command == "1") {
-            if (session->state == SessionState::Running) {
+            if (running) {
                 clearScreen();
                 sessions_.stop(name);
 
@@ -705,52 +707,17 @@ void ConsoleInterface::printSessions(
     std::cout << "Trading sessions:\n\n";
 
     std::size_t displayIndex = 1;
-    bool hasRunning = false;
-
-    std::cout << "[running]\n\n";
-
     for (const auto& name : order) {
-        const TradingSession* session =
-            sessions_.find(name);
-
-        if (session == nullptr ||
-            session->state != SessionState::Running) {
+        const auto* session = sessions_.find(name);
+        if (session == nullptr) {
             continue;
         }
-
-        hasRunning = true;
-
-        std::cout
-            << "  " << displayIndex++ << ". "
-            << session->name << '\n';
-    }
-
-    if (!hasRunning) {
-        std::cout << "  -\n";
-    }
-
-    bool hasStopped = false;
-
-    std::cout << "\n[stopped]\n\n";
-
-    for (const auto& name : order) {
-        const TradingSession* session =
-            sessions_.find(name);
-
-        if (session == nullptr ||
-            session->state != SessionState::Stopped) {
-            continue;
-        }
-
-        hasStopped = true;
-
-        std::cout
-            << "  " << displayIndex++ << ". "
-            << session->name << '\n';
-    }
-
-    if (!hasStopped) {
-        std::cout << "  -\n";
+        const auto state = sessions_.state(*session);
+        std::cout << "  " << displayIndex++ << ". " << session->name
+                  << (state == SessionState::Running ? " [running]" :
+                      state == SessionState::Failed ? " [failed]" :
+                                                      " [stopped]")
+                  << '\n';
     }
 
     std::cout
