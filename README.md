@@ -39,8 +39,11 @@ executable target configured in the root `CMakeLists.txt`.
 ## CatBoost prediction service
 
 Save each binary CatBoost classifier as `ml/models/<MODEL_ID>.cbm`, for example
-`ml/models/SBER.cbm` or `ml/models/sber_v2.cbm`. Use the ten input features from `ml/prepare_candles.py`
-and train on one-minute candles with `target_up` labels 0 and 1.
+`ml/models/SBER.cbm` or `ml/models/sber_v2.cbm`. Run `ml/prepare_candles.py` on
+one-minute candles to generate ten base features, twenty lag features, and
+`target_up` labels 0 and 1. The prediction service selects the feature columns
+in the order stored in each CatBoost model, including existing ten-feature
+models.
 
 From the repository root, install the Python gRPC tools, generate the Python
 bindings, and start the local prediction service:
@@ -59,6 +62,9 @@ run mode with zero order lots. At the `Model ID` prompt, enter the filename
 without `.cbm`, or press Enter to use the session ticker. Model IDs are
 case-insensitive. The service loads models at startup, so restart it after
 adding or replacing a model.
+
+To run a second prediction service locally, set `ML_PREDICTOR_PORT` to the same
+alternate port for both `serve_model.py` and the corresponding C++ runner.
 
 ## T-Bank sandbox MVP
 
@@ -106,12 +112,20 @@ To reuse a virtual account, enter its ID in `account_id` and run the last
 command. To select a different local model, pass its file stem as the final
 argument after the ticker. Press Ctrl+C for a graceful stop.
 
+To close an unused virtual account, run
+`./build/mvp/app/trade-sandbox close ACCOUNT_ID` with the sandbox token set.
+
 The runner polls every ten seconds and evaluates each closed one-minute candle
-once per run. It waits for fresh candle data. A buy signal at `p_up >= 0.65`
-can open one lot from flat, and a sell signal at `p_up <= 0.35` can close one
-held lot. The broker receives a limit fill-or-kill order at the quoted price.
-The runner logs the signal, order status and executed lots. It always connects
-to the sandbox endpoint.
+once per run. It waits for fresh candle data. A buy signal at `p_up >= 0.45`
+can add one lot up to a total position of three lots. A sell signal at
+`p_up <= 0.28` can close one held lot. The broker receives a limit fill-or-kill
+order at the quoted price.
+Set `ML_SANDBOX_MAX_LOTS` for a particular runner to change its position cap.
+A value of `0` disables the strategy's position cap.
+The runner logs the signal, order status and executed lots. At shutdown it logs
+the end cash and the change in total portfolio value in RUB since startup,
+including the current value of any open positions. It always connects to the
+sandbox endpoint.
 
 If a request fails with a `request_id`, check its status before restarting.
 The runner stops on an uncertain order result and blocks startup if the account

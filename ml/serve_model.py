@@ -21,55 +21,11 @@ from catboost import CatBoostClassifier
 
 import prediction_pb2
 import prediction_pb2_grpc
+from candle_features import BASE_FEATURE_COLUMNS, FEATURE_COLUMNS, compute_features
 
 
-ADDRESS = "127.0.0.1:50051"
+ADDRESS = f"127.0.0.1:{os.environ.get('ML_PREDICTOR_PORT') or '50051'}"
 WINDOW = 60  # one-minute candles needed for the rolling features
-
-# Must match the columns the model was trained on, in the same order.
-FEATURE_COLUMNS = [
-    "log_ret",
-    "body",
-    "upper_wick",
-    "lower_wick",
-    "hl_range",
-    "volume_z",
-    "volume_ratio",
-    "close_sma5_ratio",
-    "close_sma15_ratio",
-    "close_sma60_ratio",
-]
-
-
-def compute_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Same feature pipeline as ml/prepare_candles.py.
-
-    Keep this in sync with the notebook that trained the model, otherwise
-    predictions will silently diverge from the metrics you measured offline.
-    """
-    out = df.copy()
-    close = out["close"]
-
-    out["log_ret"] = np.log(close).diff()
-    out["body"] = (out["close"] - out["open"]) / out["open"]
-    out["upper_wick"] = (
-        out["high"] - out[["open", "close"]].max(axis=1)
-    ) / close
-    out["lower_wick"] = (
-        out[["open", "close"]].min(axis=1) - out["low"]
-    ) / close
-    out["hl_range"] = (out["high"] - out["low"]) / close
-
-    vol_mean = out["volume"].rolling(20).mean()
-    vol_std = out["volume"].rolling(20).std()
-    out["volume_z"] = (out["volume"] - vol_mean) / vol_std
-    out["volume_ratio"] = out["volume"] / vol_mean
-
-    for window in (5, 15, 60):
-        sma = close.rolling(window).mean()
-        out[f"close_sma{window}_ratio"] = close / sma
-
-    return out
 
 
 def load_models(models_dir: str) -> dict:
@@ -139,8 +95,19 @@ class Predictor(prediction_pb2_grpc.PredictorServicer):
             ]
         )
 
+        model_columns = model.feature_names_
+        input_columns = model_columns
+        if model_columns == [str(index) for index in range(len(BASE_FEATURE_COLUMNS))]:
+            input_columns = BASE_FEATURE_COLUMNS
+        unknown_columns = set(input_columns) - set(FEATURE_COLUMNS)
+        if not input_columns or unknown_columns:
+            context.abort(
+                grpc.StatusCode.FAILED_PRECONDITION,
+                f"model {model_id} has unsupported feature columns: {sorted(unknown_columns)}",
+            )
+
         features = compute_features(df)
-        row = features[FEATURE_COLUMNS].iloc[-1]
+        row = features.loc[:, input_columns].tail(1).set_axis(model_columns, axis="columns")
 
         if not np.isfinite(row.to_numpy()).all():
             context.abort(
@@ -149,7 +116,7 @@ class Predictor(prediction_pb2_grpc.PredictorServicer):
             )
 
         # Binary classifier: predict_proba returns [p_down, p_up].
-        p_up = float(model.predict_proba(row.to_frame().T)[0][1])
+        p_up = float(model.predict_proba(row)[0][1])
 
         return prediction_pb2.PredictResponse(
             p_up=p_up,

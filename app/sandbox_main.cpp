@@ -8,6 +8,7 @@
 #include <chrono>
 #include <csignal>
 #include <cstdlib>
+#include <iomanip>
 #include <iostream>
 #include <memory>
 #include <span>
@@ -93,6 +94,18 @@ int runStrategy(
     worker.stop();
     std::cout << "Filled lots (buys and sells): " << worker.getLotsExecuted()
               << '\n';
+    try {
+        const auto finalAccount = client->info();
+        std::cout << std::fixed << std::setprecision(2)
+                  << "Sandbox P&L: start_portfolio=" << account.portfolioValue
+                  << " RUB end_portfolio=" << finalAccount.portfolioValue
+                  << " RUB end_cash=" << finalAccount.cash
+                  << " RUB pnl=" << std::showpos
+                  << finalAccount.portfolioValue - account.portfolioValue
+                  << std::noshowpos << " RUB\n";
+    } catch (const std::exception& error) {
+        std::cerr << "Sandbox P&L unavailable: " << error.what() << '\n';
+    }
     return worker.failed() ? EXIT_FAILURE : EXIT_SUCCESS;
 }
 } // namespace
@@ -102,17 +115,20 @@ int main(int argc, char** argv)
     const auto args = std::span(argv, argc).subspan(1);
     const std::string_view command = args.empty() ? "" : args.front();
     constexpr auto OpenArgCount = 1;
+    constexpr auto CloseArgCount = 2;
     constexpr auto FundArgCount = 3;
     constexpr auto RunArgCount = 3;
     constexpr auto RunWithModelArgCount = RunArgCount + 1;
     const bool open = command == "open" && args.size() == OpenArgCount;
+    const bool close = command == "close" && args.size() == CloseArgCount;
     const bool fund = command == "fund" && args.size() == FundArgCount;
     const bool status = command == "status" && args.size() == FundArgCount;
     const bool run = command == "run" &&
         (args.size() == RunArgCount || args.size() == RunWithModelArgCount);
-    if (!open && !fund && !run && !status) {
+    if (!open && !close && !fund && !run && !status) {
         std::cerr << "Usage (requires TBANK_SANDBOX_TOKEN):\n"
                   << "  trade-sandbox open\n"
+                  << "  trade-sandbox close ACCOUNT_ID\n"
                   << "  trade-sandbox fund ACCOUNT_ID RUB\n"
                   << "  trade-sandbox status ACCOUNT_ID REQUEST_ID\n"
                   << "  trade-sandbox run ACCOUNT_ID TICKER [MODEL_ID]\n";
@@ -145,6 +161,12 @@ int main(int argc, char** argv)
             request.set_name("Trade MVP");
             checkRpc(sandbox->OpenSandboxAccount(&context, request, &response));
             std::cout << response.account_id() << '\n';
+        } else if (close) {
+            ti::CloseSandboxAccountRequest request;
+            ti::CloseSandboxAccountResponse response;
+            request.set_account_id(args[1]);
+            checkRpc(sandbox->CloseSandboxAccount(&context, request, &response));
+            std::cout << "Closed sandbox account: " << args[1] << '\n';
         } else if (status) {
             ti::GetOrderStateRequest request;
             ti::OrderState response;

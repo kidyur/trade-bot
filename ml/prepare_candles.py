@@ -20,6 +20,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from candle_features import FEATURE_COLUMNS, compute_features
+
 REQUIRED_COLUMNS = ["time", "open", "high", "low", "close", "volume"]
 
 
@@ -144,30 +146,8 @@ def describe(df: pd.DataFrame) -> dict:
 
 
 def build_features(df: pd.DataFrame, horizon: int) -> pd.DataFrame:
-    out = df.sort_values("time").reset_index(drop=True).copy()
-
+    out = compute_features(df.sort_values("time").reset_index(drop=True))
     close = out["close"]
-
-    out["log_ret"] = np.log(close).diff()
-
-    out["body"] = (out["close"] - out["open"]) / out["open"]
-    out["upper_wick"] = (
-        out["high"] - out[["open", "close"]].max(axis=1)
-    ) / close
-    out["lower_wick"] = (
-        out[["open", "close"]].min(axis=1) - out["low"]
-    ) / close
-    out["hl_range"] = (out["high"] - out["low"]) / close
-
-    vol_mean = out["volume"].rolling(20).mean()
-    vol_std = out["volume"].rolling(20).std()
-    out["volume_z"] = (out["volume"] - vol_mean) / vol_std
-    out["volume_ratio"] = out["volume"] / vol_mean
-
-    for window in (5, 15, 60):
-        sma = close.rolling(window).mean()
-        out[f"close_sma{window}_ratio"] = close / sma
-
     out["forward_log_ret"] = np.log(close.shift(-horizon)) - np.log(close)
     out["target_up"] = (out["forward_log_ret"] > 0).astype("Int64")
 
@@ -232,8 +212,8 @@ def main() -> int:
             f"down={1.0 - float(label.mean()):.3f}"
         )
 
-    ready = features.dropna(subset=["log_ret", "volume_ratio"])
-    ready = ready.dropna(subset=["forward_log_ret"])
+    valid_inputs = np.isfinite(features[FEATURE_COLUMNS]).all(axis=1)
+    ready = features.loc[valid_inputs & features["target_up"].notna()]
 
     out_path = args.csv.with_name(args.csv.stem + "_features.csv")
     ready.to_csv(out_path, index=False)
