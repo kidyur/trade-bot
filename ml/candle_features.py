@@ -1,5 +1,3 @@
-"""Shared candle features for training and inference."""
-
 import numpy as np
 import pandas as pd
 
@@ -25,8 +23,7 @@ FEATURE_COLUMNS = BASE_FEATURE_COLUMNS + [
 ]
 
 
-def compute_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Calculate features on candles in chronological order."""
+def compute_features(df: pd.DataFrame) -> pd.DataFrame:    
     out = df.copy()
     close = out["close"]
 

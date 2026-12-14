@@ -1,16 +1,3 @@
-#!/usr/bin/env python3
-"""Serve CatBoost candle models over local gRPC.
-
-Loads CatBoost models from ml/models/<MODEL_ID>.cbm and returns
-p_up - the probability that the next one-minute candle closes up.
-
-Model directory can be overridden with the ML_MODELS_DIR environment variable.
-
-Run:
-    pip install -r ml/requirements-inference.txt
-    python ml/serve_model.py
-"""
-
 from concurrent import futures
 import os
 
